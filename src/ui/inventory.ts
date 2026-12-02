@@ -116,14 +116,15 @@ export class InventoryView {
     const t = totals(list);
     const pick = (s: (typeof t)[number]) => (this.tab === 'all' ? s.total : this.tab === 'sale' ? s.forSale : this.tab === 'keep' ? s.keep : s.inDeck);
     const cards = list.reduce((n, i) => n + this.qty(i), 0);
+    const all = allItems();
 
     this.summary.replaceChildren(
       h('div', { class: 'inv-count' }, `${cards}`, h('span', {}, cards === 1 ? ' card' : ' cards')),
       h('div', { class: 'inv-values' }, ...t.map((s) => h('div', {}, h('b', {}, formatMoney(pick(s), s.currency)), h('span', {}, SITE_NAME[s.site])))),
+      ...(all.length ? [h('button', { class: 'top-link', onclick: () => this.openTop('tcgplayer') }, 'Top 10 ›')] : []),
       ...this.backupReminder(),
     );
 
-    const all = allItems();
     const count = (tab: Tab) => all.reduce((n, i) => n + (tab === 'all' ? i.copies.length : i.copies.filter((c) => c.status === tab).length), 0);
     this.tabs.replaceChildren(
       ...(['all', ...STATUSES] as Tab[]).map((tab) =>
@@ -269,6 +270,48 @@ export class InventoryView {
     this.openKey = null;
     this.overlay.hidden = true;
     this.overlay.replaceChildren();
+  }
+
+  /** Top 10 most valuable entries on one site (unit NM price, in that site's currency). */
+  private openTop(site: Site) {
+    const t = totals(allItems()).find((x) => x.site === site)!;
+    this.overlay.hidden = false;
+    this.overlay.replaceChildren(
+      h(
+        'div',
+        { class: 'sheet inv-menu' },
+        h('div', { class: 'inv-head' }, h('div', { class: 'inv-title' }, 'Most valuable'), h('button', { class: 'icon plain', title: 'Close', onclick: () => this.closeOverlay() }, '✕')),
+        h(
+          'div',
+          { class: 'segmented' },
+          ...SITES.map((s) => h('button', { class: s.id === site ? 'on' : '', onclick: () => this.openTop(s.id) }, SITE_NAME[s.id])),
+        ),
+        t.top.length
+          ? h(
+              'ol',
+              { class: 'top-list' },
+              ...t.top.map(({ item, price }) =>
+                h(
+                  'li',
+                  {},
+                  h(
+                    'button',
+                    { class: 'inv-row', onclick: () => this.openCard(item.key) },
+                    h('img', { class: 'thumb', src: item.image ?? '', loading: 'lazy', alt: '' }),
+                    h(
+                      'div',
+                      { class: 'inv-main' },
+                      h('div', { class: 'inv-name' }, item.name),
+                      h('div', { class: 'inv-sub' }, `${item.set.toUpperCase()} #${item.number}`, item.finish !== 'nonfoil' ? h('span', { class: 'foil-tag' }, FINISH_LABEL[item.finish]) : null),
+                    ),
+                    h('div', { class: 'inv-right' }, h('div', { class: 'inv-price' }, formatMoney(price, t.currency)), item.copies.length > 1 ? h('div', { class: 'inv-qty' }, `×${item.copies.length}`) : null),
+                  ),
+                ),
+              ),
+            )
+          : h('p', { class: 'empty' }, `No ${SITE_NAME[site]} prices yet.`),
+      ),
+    );
   }
 
   private openMenu() {
