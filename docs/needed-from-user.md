@@ -77,7 +77,15 @@ Last updated: 2026-12-02
 - **Format:** (a) short text, screenshot if there is an error; (b) the CSV file, unmodified.
 - **Why:** Archidekt's column names could not be verified.
 
-## 7. Decisions
+## 7. New app icon (optional)
+
+- [ ] **What:** a new icon in the chosen direction (falling card landing inside viewfinder corners).
+- **How:** generate it with any image tool using the prompts in [icon-prompts.md](icon-prompts.md)
+  (five levels, minimal → detailed, plus shared constraints and a negative prompt).
+- **Format:** 1024 × 1024 PNG (or larger, square), no transparency, square corners. 2–3 candidates are fine;
+  Claude previews them at home-screen size and generates all icon sizes.
+
+## 8. Decisions
 
 - [ ] **Filters:** should colour / set / rarity / price-range filters come back as a simple "Filter" page?
   (Currently off, at your request.)
