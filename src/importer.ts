@@ -2,7 +2,7 @@
 // Columns are matched by header name; cards are resolved with Scryfall /cards/collection.
 
 import { addImported, notifyChanged, type Condition } from './inventory';
-import { ckPrice } from './prices';
+import { ckPrices } from './prices';
 import { cardsByIdentifiers, type Finish, type ScryCard } from './scryfall';
 
 /** RFC 4180-ish CSV parser: quoted fields, doubled quotes, newlines inside quotes, CRLF. */
@@ -160,7 +160,8 @@ export async function runImport(rows: ImportRow[], onProgress?: (done: number, t
       continue;
     }
     const finish: Finish = card.finishes.includes(r.finish) ? r.finish : r.finish === 'nonfoil' ? ((card.finishes[0] as Finish) ?? 'nonfoil') : card.finishes.includes('foil') ? 'foil' : r.finish;
-    addImported(card, { finish, condition: r.condition, qty: r.qty, forSale: r.forSale, ckPrice: await ckPrice(card.id, finish) });
+    const ck = await ckPrices(card.id, finish);
+    addImported(card, { finish, condition: r.condition, qty: r.qty, forSale: r.forSale, ckPrice: ck.retail, ckBuylist: ck.buylist });
     result.added += r.qty;
     result.entries++;
   }

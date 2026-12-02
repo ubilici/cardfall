@@ -46,6 +46,8 @@ export interface InventoryItem {
   addedAt: string;
   updatedAt: string;
   prices: SitePrices;
+  /** What Card Kingdom pays for one NM copy (USD), from its buylist. */
+  ckBuylist?: number | null;
   pricesUpdatedAt?: string;
 }
 
@@ -111,6 +113,7 @@ export interface AddOptions {
   condition?: Condition;
   status?: CopyStatus;
   ckPrice?: number | null;
+  ckBuylist?: number | null;
 }
 
 /** Adds one copy; returns a handle for undo. */
@@ -136,10 +139,12 @@ export function addCopy(card: ScryCard, o: AddOptions): { key: string; copyId: s
     addedAt: now,
     updatedAt: now,
     prices: { ...scryfallPrices(card, o.finish), cardkingdom: o.ckPrice ?? null },
+    ckBuylist: o.ckBuylist ?? null,
     pricesUpdatedAt: now,
   };
   if (existing) {
     item.prices = { ...item.prices, ...scryfallPrices(card, o.finish), cardkingdom: o.ckPrice ?? item.prices.cardkingdom };
+    item.ckBuylist = o.ckBuylist ?? item.ckBuylist ?? null;
     item.pricesUpdatedAt = now;
   }
   const copy: Copy = { id: newId(), status: o.status ?? 'keep', addedAt: now };
@@ -150,7 +155,10 @@ export function addCopy(card: ScryCard, o: AddOptions): { key: string; copyId: s
 }
 
 /** Bulk add from an import: `qty` copies, the first `forSale` of them marked for sale. One save. */
-export function addImported(card: ScryCard, o: { finish: Finish; condition: Condition; qty: number; forSale: number; ckPrice?: number | null }) {
+export function addImported(
+  card: ScryCard,
+  o: { finish: Finish; condition: Condition; qty: number; forSale: number; ckPrice?: number | null; ckBuylist?: number | null },
+) {
   const key = itemKey(card.id, o.finish, o.condition);
   const now = new Date().toISOString();
   const existing = items.get(key);
@@ -177,6 +185,7 @@ export function addImported(card: ScryCard, o: { finish: Finish; condition: Cond
     ...base,
     copies: [...base.copies, ...copies],
     prices: { ...base.prices, ...scryfallPrices(card, o.finish), cardkingdom: o.ckPrice ?? base.prices.cardkingdom },
+    ckBuylist: o.ckBuylist ?? base.ckBuylist ?? null,
     pricesUpdatedAt: now,
   });
 }
@@ -224,7 +233,7 @@ export function setFinish(key: string, finish: Finish): string {
   save(
     target
       ? { ...target, copies: [...target.copies, ...item.copies] }
-      : { ...item, key: newKey, finish, prices: { cardmarket: null, tcgplayer: null, cardkingdom: null }, pricesUpdatedAt: undefined },
+      : { ...item, key: newKey, finish, prices: { cardmarket: null, tcgplayer: null, cardkingdom: null }, ckBuylist: null, pricesUpdatedAt: undefined },
   );
   emit();
   return newKey;
@@ -237,11 +246,12 @@ export function deleteItem(key: string) {
 }
 
 /** Applies refreshed prices to every item of a printing. */
-export function updatePrices(scryfallId: string, prices: (finish: Finish) => Partial<SitePrices>) {
+export function updatePrices(scryfallId: string, update: (finish: Finish) => { prices: Partial<SitePrices>; ckBuylist?: number | null }) {
   const now = new Date().toISOString();
   for (const item of items.values()) {
     if (item.scryfallId !== scryfallId) continue;
-    save({ ...item, prices: { ...item.prices, ...prices(item.finish) }, pricesUpdatedAt: now });
+    const u = update(item.finish);
+    save({ ...item, prices: { ...item.prices, ...u.prices }, ckBuylist: u.ckBuylist !== undefined ? u.ckBuylist : item.ckBuylist, pricesUpdatedAt: now });
   }
 }
 
@@ -367,6 +377,23 @@ export function totals(list: InventoryItem[]): SiteTotals[] {
     t.top = priced.sort((a, b) => b.price - a.price).slice(0, 10);
     return t;
   });
+}
+
+/** Card Kingdom buylist value (USD) per status; `priced` = whether any copy has a buylist price. */
+export function buylistTotals(list: InventoryItem[]) {
+  const t = { total: 0, forSale: 0, keep: 0, inDeck: 0, priced: false };
+  for (const item of list) {
+    const p = item.ckBuylist;
+    if (p == null) continue;
+    t.priced = true;
+    for (const c of item.copies) {
+      t.total += p;
+      if (c.status === 'sale') t.forSale += p;
+      else if (c.status === 'keep') t.keep += p;
+      else t.inDeck += p;
+    }
+  }
+  return t;
 }
 
 export function formatMoney(v: number | null | undefined, currency: Currency): string {

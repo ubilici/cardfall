@@ -1283,3 +1283,13 @@ button.wide {
 .replay-row.bad {
   background: rgba(255, 93, 93, 0.08);
 }
+
+.prices .buy,
+.inv-card-prices .buy {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.inv-values .buylist b {
+  color: var(--muted);
+}

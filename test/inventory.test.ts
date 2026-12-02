@@ -75,7 +75,7 @@ describe('csv', () => {
     const lines = forSaleCsv([item({ copies: c })]).trim().split('\r\n');
     expect(lines).toHaveLength(3);
     expect(lines[1].startsWith('2,Llanowar Elves,DOM')).toBe(true);
-    expect(lines[1]).toContain('2.00,EUR,0.10,0.25,,sid');
+    expect(lines[1]).toContain('2.00,EUR,0.10,0.25,,,sid');
   });
 });
 
@@ -96,5 +96,22 @@ describe('backup merge', () => {
     expect(isInventoryItem(item({ copies: copies('keep') }))).toBe(true);
     expect(isInventoryItem({ key: 'k' })).toBe(false);
     expect(isInventoryItem(item({ copies: [{ id: '1', status: 'lost' as never, addedAt: 'x' }] }))).toBe(false);
+  });
+});
+
+import { buylistTotals } from '../src/inventory';
+
+describe('buylist totals', () => {
+  it('sums Card Kingdom buylist per status, ignoring unpriced entries', () => {
+    const a = item({ ckBuylist: 0.05, copies: copies('keep', 'sale', 'sale') });
+    const b = item({ key: 'b', ckBuylist: 30, copies: copies('sale', 'deck') });
+    const c = item({ key: 'c', copies: copies('sale') });
+    const t = buylistTotals([a, b, c]);
+    expect(t.priced).toBe(true);
+    expect(t.total).toBeCloseTo(60.15);
+    expect(t.forSale).toBeCloseTo(30.1);
+    expect(t.keep).toBeCloseTo(0.05);
+    expect(t.inDeck).toBe(30);
+    expect(buylistTotals([c]).priced).toBe(false);
   });
 });

@@ -117,6 +117,7 @@ export function forSaleCsv(items: InventoryItem[]): string {
         g.price?.toFixed(2) ?? '',
         g.price != null ? g.currency ?? 'EUR' : '',
         ...SITES.map((s) => i.prices[s.id]?.toFixed(2) ?? ''),
+        i.ckBuylist?.toFixed(2) ?? '',
         i.scryfallId,
       ]);
     }
@@ -135,6 +136,7 @@ export function forSaleCsv(items: InventoryItem[]): string {
       'Cardmarket EUR',
       'TCGplayer USD',
       'Card Kingdom USD',
+      'Card Kingdom Buylist USD',
       'Scryfall ID',
     ],
     rows,

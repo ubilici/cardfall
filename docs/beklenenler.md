@@ -57,7 +57,7 @@ Son güncelleme: 2026-12-02
 ## 7. Kararların
 
 - [ ] **Filtreler:** Renk / set / nadirlik / fiyat aralığı filtreleri sade bir "Filtre" sayfası olarak geri gelsin mi? (Şu an kapalı, senin isteğinle.)
-- [ ] **Yol haritası önceliği** (spec §6): kur çevirici (TRY/EUR), Card Kingdom alım (buylist) fiyatları, fiyat geçmişi ve en çok değişenler, kondisyona göre fiyat çarpanı, kendi seslerin, takas listesi. Hangisi önce?
+- [ ] **Yol haritası önceliği** (spec §6): kur çevirici (TRY/EUR), fiyat geçmişi ve en çok değişenler, kondisyona göre fiyat çarpanı, kendi seslerin, takas listesi. Hangisi önce? (Card Kingdom alım fiyatları yapıldı.)
 - [ ] **Commit mesajlarındaki `Claude-Session:` satırı** kalsın mı? (Kimlik bilgisi değil, sadece sen açabilirsin; repo public olduğu için soruyorum.)
 - **Format:** Kısa cevap yeterli ("filtreler evet, önce kur çevirici, satır kalsın").
 

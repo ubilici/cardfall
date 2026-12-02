@@ -56,8 +56,10 @@ Implemented:
 
 Card Kingdom is not in Scryfall. The Pages workflow runs daily (and on every deploy) and executes
 `scripts/fetch-ck-prices.mjs`: it downloads MTGJSON `AllPricesToday` and `csv/cardIdentifiers.csv`, maps
-MTGJSON uuids to Scryfall ids and publishes 16 small shards (`prices/ck/<first hex char>.json`, ~330 KB each)
-next to the app. The app loads only the shard it needs. If the sync fails, the deploy still goes out and
+MTGJSON uuids to Scryfall ids and publishes 16 small shards (`prices/ck/<first hex char>.json`) next to the
+app, with both **retail** (what CK sells for) and **buylist** (what CK pays) prices. The buylist shows as
+"buys $x" in the review window and card sheet, and as a "CK buylist" total for the selected inventory tab
+(e.g. what CK would pay for everything you marked for sale). The app loads only the shard it needs. If the sync fails, the deploy still goes out and
 Card Kingdom shows `—`.
 
 ## Run locally

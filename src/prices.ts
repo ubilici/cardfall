@@ -12,7 +12,10 @@ interface CkMeta {
   count: number;
 }
 
-type CkShard = Record<string, [number | null, number | null, number | null]>;
+/** [retail normal, foil, etched, buylist normal, foil, etched]; trailing nulls are omitted. */
+type CkShard = Record<string, (number | null)[]>;
+
+const finishIndex = (f: Finish) => (f === 'foil' ? 1 : f === 'etched' ? 2 : 0);
 
 let metaPromise: Promise<CkMeta | null> | null = null;
 const shards = new Map<string, Promise<CkShard | null>>();
@@ -41,10 +44,15 @@ function shard(prefix: string): Promise<CkShard | null> {
 
 /** Card Kingdom retail (NM) price in USD for a printing + finish, or null. */
 export async function ckPrice(scryfallId: string, finish: Finish): Promise<number | null> {
+  return (await ckPrices(scryfallId, finish)).retail;
+}
+
+/** Card Kingdom retail (what CK sells it for) and buylist (what CK pays), USD, NM. */
+export async function ckPrices(scryfallId: string, finish: Finish): Promise<{ retail: number | null; buylist: number | null }> {
   const s = await shard(scryfallId[0].toLowerCase());
   const row = s?.[scryfallId];
-  if (!row) return null;
-  return row[finish === 'foil' ? 1 : finish === 'etched' ? 2 : 0] ?? null;
+  const i = finishIndex(finish);
+  return { retail: row?.[i] ?? null, buylist: row?.[3 + i] ?? null };
 }
 
 let refreshing: Promise<number> | null = null;
@@ -58,12 +66,15 @@ export function refreshInventoryPrices(force = false): Promise<number> {
     if (!ids.length) return 0;
     const cards = await cardsByIds(ids);
     for (const card of cards) {
-      const ck: Record<Finish, number | null> = {
-        nonfoil: await ckPrice(card.id, 'nonfoil'),
-        foil: await ckPrice(card.id, 'foil'),
-        etched: await ckPrice(card.id, 'etched'),
+      const ck = {
+        nonfoil: await ckPrices(card.id, 'nonfoil'),
+        foil: await ckPrices(card.id, 'foil'),
+        etched: await ckPrices(card.id, 'etched'),
       };
-      updatePrices(card.id, (finish) => ({ ...scryfallPrices(card, finish), cardkingdom: ck[finish] }));
+      updatePrices(card.id, (finish) => ({
+        prices: { ...scryfallPrices(card, finish), cardkingdom: ck[finish].retail },
+        ckBuylist: ck[finish].buylist,
+      }));
     }
     notifyChanged();
     return cards.length;

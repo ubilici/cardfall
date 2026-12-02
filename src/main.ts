@@ -169,6 +169,7 @@ async function pumpReview() {
         condition: settings.defaultCondition,
         status: settings.defaultStatus,
         ckPrice: res.ck,
+        ckBuylist: res.ckBuylist,
       });
       updateEntry(entry.id, { ...res.entry, inventory: handle });
       askPersistenceOnce();

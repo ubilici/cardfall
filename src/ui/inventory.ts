@@ -18,6 +18,7 @@ import {
   STATUS_LABEL,
   STATUSES,
   totals,
+  buylistTotals,
   updateCopy,
   type CopyStatus,
   type Currency,
@@ -125,12 +126,20 @@ export class InventoryView {
     const list = this.list();
     const t = totals(list);
     const pick = (s: (typeof t)[number]) => (this.tab === 'all' ? s.total : this.tab === 'sale' ? s.forSale : this.tab === 'keep' ? s.keep : s.inDeck);
+    const bl = buylistTotals(list);
+    const pickBl = (b: typeof bl) => (this.tab === 'all' ? b.total : this.tab === 'sale' ? b.forSale : this.tab === 'keep' ? b.keep : b.inDeck);
     const cards = list.reduce((n, i) => n + this.qty(i), 0);
     const all = allItems();
 
     this.summary.replaceChildren(
       h('div', { class: 'inv-count' }, `${cards}`, h('span', {}, cards === 1 ? ' card' : ' cards')),
-      h('div', { class: 'inv-values' }, ...t.map((s) => h('div', {}, h('b', {}, formatMoney(pick(s), s.currency)), h('span', {}, SITE_NAME[s.site])))),
+      h(
+        'div',
+        { class: 'inv-values' },
+        ...t.map((s) => h('div', {}, h('b', {}, formatMoney(pick(s), s.currency)), h('span', {}, SITE_NAME[s.site]))),
+        // What Card Kingdom would pay for these copies (its buylist), when known.
+        ...(bl.priced ? [h('div', { class: 'buylist' }, h('b', {}, formatMoney(pickBl(bl), 'USD')), h('span', {}, 'CK buylist'))] : []),
+      ),
       ...(all.length ? [h('button', { class: 'top-link', onclick: () => this.openTop('tcgplayer') }, 'Top 10 ›')] : []),
       ...(this.ckNote ? [h('div', { class: 'ck-note' }, this.ckNote)] : []),
       ...this.backupReminder(),
@@ -404,7 +413,19 @@ export class InventoryView {
             { class: 'inv-main' },
             h('div', { class: 'inv-name big' }, item.name),
             h('div', { class: 'inv-sub' }, `${item.setName} · #${item.number}`),
-            h('div', { class: 'inv-card-prices' }, ...SITES.map((s) => h('div', {}, h('span', {}, SITE_NAME[s.id]), h('b', {}, formatMoney(item.prices[s.id], s.currency))))),
+            h(
+              'div',
+              { class: 'inv-card-prices' },
+              ...SITES.map((s) =>
+                h(
+                  'div',
+                  {},
+                  h('span', {}, SITE_NAME[s.id]),
+                  h('b', {}, formatMoney(item.prices[s.id], s.currency)),
+                  s.id === 'cardkingdom' && item.ckBuylist != null ? h('span', { class: 'buy' }, `buys ${formatMoney(item.ckBuylist, 'USD')}`) : null,
+                ),
+              ),
+            ),
           ),
           h('button', { class: 'icon plain', title: 'Close', onclick: () => this.closeOverlay() }, '✕'),
         ),

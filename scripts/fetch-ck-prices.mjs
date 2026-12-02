@@ -1,12 +1,13 @@
-// Builds Card Kingdom retail price shards keyed by Scryfall id from MTGJSON.
+// Builds Card Kingdom price shards (retail = what CK sells for, buylist = what CK pays) keyed by Scryfall id from MTGJSON.
 //
 //   node scripts/fetch-ck-prices.mjs <outDir> [--prices file.json(.gz)] [--ids cardIdentifiers.csv(.gz)]
 //
 // Output: <outDir>/meta.json            { date, count, generatedAt }
-//         <outDir>/<0-f>.json           { "<scryfallId>": [normal, foil, etched] }   (USD, null = none)
+//         <outDir>/<0-f>.json           { "<scryfallId>": [retail normal, foil, etched, buylist normal, foil, etched] }
+//                                       (USD, null = none, trailing nulls dropped)
 //
 // Runs daily in the Pages workflow. MTGJSON layout used:
-//   AllPricesToday: data[uuid].paper.cardkingdom.retail.{normal|foil|etched} = { "YYYY-MM-DD": price }
+//   AllPricesToday: data[uuid].paper.cardkingdom.{retail|buylist}.{normal|foil|etched} = { "YYYY-MM-DD": price }
 //   cardIdentifiers.csv: columns `uuid`, `scryfallId`
 
 import { createReadStream, createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -145,20 +146,24 @@ async function main() {
 
   // ---- extract
   const out = new Map();
-  let withCk = 0;
+  let withCk = 0,
+    withBuylist = 0;
   for (const [uuid, entry] of Object.entries(data)) {
-    const retail = entry?.paper?.cardkingdom?.retail;
-    if (!retail) continue;
+    const ck = entry?.paper?.cardkingdom;
+    const retail = ck?.retail ?? {};
+    const buylist = ck?.buylist ?? {};
+    if (!ck?.retail && !ck?.buylist) continue;
     withCk++;
+    if (ck.buylist) withBuylist++;
     const sid = ids.get(uuid);
     if (!sid) continue;
-    const row = [latest(retail.normal), latest(retail.foil), latest(retail.etched)];
+    const row = [latest(retail.normal), latest(retail.foil), latest(retail.etched), latest(buylist.normal), latest(buylist.foil), latest(buylist.etched)];
     if (row.every((v) => v == null)) continue;
     const prev = out.get(sid);
     // Several MTGJSON uuids can share a Scryfall id: keep the first non-null per finish.
     out.set(sid, prev ? prev.map((v, i) => v ?? row[i]) : row);
   }
-  console.log(`Card Kingdom: ${withCk} uuids with retail prices, ${out.size} mapped to Scryfall ids`);
+  console.log(`Card Kingdom: ${withCk} uuids with prices (${withBuylist} with buylist), ${out.size} mapped to Scryfall ids`);
   if (out.size < MIN_EXPECTED && !opt('prices')) throw new Error(`only ${out.size} prices — format changed?`);
 
   // ---- write shards
@@ -166,7 +171,9 @@ async function main() {
   const shards = {};
   for (const [sid, row] of out) {
     const k = sid[0].toLowerCase();
-    (shards[k] ??= {})[sid] = row.map((v) => v ?? null);
+    const r = row.map((v) => v ?? null);
+    while (r.length && r[r.length - 1] === null) r.pop();
+    (shards[k] ??= {})[sid] = r;
   }
   for (const k of '0123456789abcdef') writeFileSync(join(outDir, `${k}.json`), JSON.stringify(shards[k] ?? {}));
   writeFileSync(join(outDir, 'meta.json'), JSON.stringify({ date, count: out.size, generatedAt: new Date().toISOString() }));
