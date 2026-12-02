@@ -3,6 +3,9 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  schedule:
+    # Daily: refresh Card Kingdom prices (MTGJSON publishes once a day).
+    - cron: '37 9 * * *'
   workflow_dispatch:
 
 permissions:
@@ -26,6 +29,12 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Card Kingdom prices (MTGJSON)
+        # A failed price sync must not block a deploy: the app shows CK as unavailable.
+        continue-on-error: true
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: node scripts/fetch-ck-prices.mjs dist/prices/ck
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  ck-prices:
+    # Validates the Card Kingdom extract against live MTGJSON data when the script changes.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: changed
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || git diff --name-only HEAD~1 HEAD | grep -q '^scripts/fetch-ck-prices.mjs$'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v7
+        if: steps.changed.outputs.run == 'true'
+        with:
+          node-version: 22
+      - if: steps.changed.outputs.run == 'true'
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          node scripts/fetch-ck-prices.mjs out/ck
+          cat out/ck/meta.json
+          ls -la out/ck
+          node -e "const s=require('./out/ck/0.json'); console.log(Object.entries(s).slice(0,3))"
