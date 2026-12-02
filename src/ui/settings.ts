@@ -2,6 +2,7 @@ import { Camera } from '../camera';
 import { playTier, unlockAudio, type PriceTier } from '../sound';
 import { CONDITIONS, STATUS_LABEL, STATUSES, type Condition, type CopyStatus } from '../inventory';
 import { saveSettings, type Sensitivity, type Settings } from '../store';
+import { creditLine } from './credit';
 import { h } from './dom';
 
 export class SettingsView {
@@ -182,7 +183,7 @@ export class SettingsView {
         h('input', { type: 'checkbox', checked: s.showDebug, onchange: (e: Event) => update({ showDebug: (e.target as HTMLInputElement).checked }) }),
         'Show OCR debug info in the review window',
       ),
-      h('p', { class: 'muted small' }, `Cardfall ${__APP_VERSION__}`),
+      h('footer', { class: 'credit' }, creditLine(), h('div', { class: 'build' }, `build ${__APP_VERSION__}`)),
     );
   }
 

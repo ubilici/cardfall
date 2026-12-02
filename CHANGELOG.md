@@ -4,6 +4,11 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history.
 
+## [0.5.2] — 2026-12-02
+
+### Added
+- Credit line ("Developed by ugurhan", linked to GitHub) with the version on the start screen and in Settings.
+
 ## [0.5.1] — 2026-12-02
 
 ### Fixed

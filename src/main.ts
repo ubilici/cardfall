@@ -11,6 +11,7 @@ import { knownSetCodes } from './scryfall';
 import { addEntry, allEntries, entryFromRecognition, loadSession, removeEntry, setExportContext, updateEntry, type ScanEntry } from './session';
 import { aspectMismatch, loadCalibration, loadSettings, saveCalibration, type Calibration } from './store';
 import { CalibrationView } from './ui/calibrate';
+import { creditLine } from './ui/credit';
 import { $, toast } from './ui/dom';
 import { bump, flyTo, shutter, tickNumber } from './ui/fx';
 import { LogView } from './ui/log';
@@ -396,6 +397,8 @@ document.addEventListener('contextmenu', (e) => !isField(e.target) && e.preventD
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch((e) => console.warn('SW registration failed', e));
 }
+
+$('#start-credit').append(creditLine());
 
 void loadSession();
 void loadInventory().then(() => {
