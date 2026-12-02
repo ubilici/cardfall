@@ -4,6 +4,19 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.8.0] — 2026-12-02
+
+### Added
+- Tap the centre of the camera picture to pause automatic capture: the status shows *Paused* with a pause
+  badge on the picture; tap again to resume. Opening a panel or the review window does not end the pause.
+- Zoom in Settings → Camera (where the camera supports it) with a live preview. The calibrated zone is scaled
+  with the zoom, so the scanner keeps working without recalibrating.
+- **Best camera** in calibration: tries every back camera on the card in the zone, measures read quality
+  (focus, contrast, glare, pixels per mm), switches to the best one and finds the corners with it.
+
+### Changed
+- Zoom in calibration (Details) moves the corners with the picture instead of asking to re-place them.
+
 ## [0.7.0] — 2026-12-02
 
 ### Added

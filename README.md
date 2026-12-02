@@ -52,11 +52,17 @@ thresholds — which needs debug exports from real sessions (see
   regions (collector line, title) follow from the corners via a perspective transform and can be adjusted
   under *Details → Adjust read regions* (Details appears with **Advanced** on). Zoom slider where the camera supports it. Saved in `localStorage`;
   The calibrate button (frame icon) recalibrates.
+- **Best camera** (in calibration) — opens every back camera in turn (wide, ultra-wide, telephoto, …), measures
+  how well each one sees the card's collector line (focus, contrast, glare, px/mm), switches to the best and
+  finds the corners with it. Save keeps it; Cancel goes back to the previous camera.
+- **Zoom** (Settings → Camera, where the camera supports it) with a live preview. Zoom scales the picture about
+  its centre, so the calibrated zone is scaled with it and no recalibration is needed.
 - **Read-quality indicator** — focus (edge sharpness), contrast, glare and resolution (camera px per mm on
   the card) of the collector region, live in calibration and in the scan view.
 - **Motion detection** — low-res frame diff of the card zone; a capture fires once the zone has been still
   for 300 ms (configurable) *and* differs from the previous capture. Paused while editing or choosing a
-  printing. **Scan now** captures manually. Captures with no readable text (e.g. the stack was lifted) are
+  printing. **Tap the centre of the picture** to pause automatic capture (status *Paused*), tap again to resume.
+  **Scan now** captures manually. Captures with no readable text (e.g. the stack was lifted) are
   logged but open no review window.
 - **Recognition** — rectified, contrast-normalised crop of the bottom-left collector line → Tesseract
   (self-hosted, no CDN) → tolerant parser (set code, collector number, rarity, language) → set code

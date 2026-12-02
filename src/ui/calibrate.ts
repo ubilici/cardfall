@@ -1,9 +1,9 @@
 // Calibration: tap the card's four corners on the live view (TL → TR → BR → BL, title side = top),
 // fine-tune by dragging (relative drag + magnifier), check the rectified ROIs and their quality.
 
-import type { Camera } from '../camera';
-import { FrameGrabber } from '../camera';
-import { isConvexQuad, type CardRect, type Point } from '../geometry';
+import { Camera, FrameGrabber } from '../camera';
+import { backCameras, cameraScore } from '../cameraCheck';
+import { isConvexQuad, rezoomPoints, type CardRect, type Point } from '../geometry';
 import { drawGray, normalizeForOcr, type Quality } from '../imageproc';
 import { detectCard, flipQuad } from '../cornerDetect';
 import { CardGeometry, prepareCollector, readCollectorPass } from '../recognize';
@@ -29,6 +29,12 @@ export class CalibrationView {
   private miniQuality: HTMLElement;
   private detailsBtn: HTMLButtonElement;
   private autoBtn: HTMLButtonElement;
+  private bestBtn: HTMLButtonElement;
+  /** Progress text of a running camera check (shown instead of the usual hint). */
+  private busyText = '';
+  /** Camera in use when calibration opened; a cancelled calibration goes back to it. */
+  private openedWith: string | undefined;
+  private zoomNow = 1;
   private flipBtn: HTMLButtonElement;
   private detecting = false;
   private expanded = false;
@@ -48,6 +54,8 @@ export class CalibrationView {
   /** Advanced mode: the Details button (read-region previews, measurements, region sliders). */
   advanced = false;
   onCancel: () => void = () => {};
+  /** Switches the scanner to another camera (and remembers it in the settings). */
+  switchCamera: (deviceId: string | undefined) => Promise<void> = async () => {};
 
   constructor(
     private camera: Camera,
@@ -64,6 +72,7 @@ export class CalibrationView {
     this.miniQuality = h('span', { class: 'mini-q' });
     this.detailsBtn = h('button', { class: 'small', onclick: () => this.setExpanded(!this.expanded) }, 'Details ▴');
     this.autoBtn = h('button', { class: 'small primary', onclick: () => void this.autoDetect() }, 'Auto');
+    this.bestBtn = h('button', { onclick: () => void this.findBestCamera(), title: 'Try every back camera on the card and keep the best' }, 'Best camera');
     this.flipBtn = h('button', { onclick: () => this.flip(), title: 'Title at the other end' }, 'Flip 180°');
     const details = h(
       'div',
@@ -92,6 +101,7 @@ export class CalibrationView {
         'div',
         { class: 'row buttons' },
         this.miniQuality,
+        this.bestBtn,
         h('button', { onclick: () => this.reset() }, 'Reset'),
         this.flipBtn,
         h('button', { onclick: () => this.close(true) }, 'Cancel'),
@@ -150,6 +160,7 @@ export class CalibrationView {
     this.detailsBtn.hidden = !this.advanced;
     this.open = true;
     this.el.hidden = false;
+    this.openedWith = this.deviceId();
     const vw = this.camera.width,
       vh = this.camera.height;
     this.corners = existing ? existing.corners.map((p) => ({ x: p.x * vw, y: p.y * vh })) : [];
@@ -165,27 +176,39 @@ export class CalibrationView {
     const z = this.camera.caps.zoom;
     if (!z) return;
     if (saved) this.camera.setZoom(saved).catch(() => undefined);
-    const out = h('span', { class: 'val' }, (this.camera.zoom ?? z.min).toFixed(1) + '×');
+    this.zoomNow = saved ?? this.camera.zoom ?? z.min;
+    const out = h('span', { class: 'val' }, this.zoomNow.toFixed(1) + '×');
     const input = h('input', {
       type: 'range',
       min: z.min,
       max: Math.min(z.max, 5),
       step: z.step,
-      value: this.camera.zoom ?? z.min,
+      value: this.zoomNow,
       oninput: () => {
-        this.camera.setZoom(+input.value).catch(() => undefined);
-        out.textContent = (+input.value).toFixed(1) + '×';
+        const to = +input.value;
+        // Zoom scales the picture about its centre: the corners move with the card.
+        this.corners = rezoomPoints(this.corners, this.zoomNow, to, this.camera.width / 2, this.camera.height / 2);
+        this.zoomNow = to;
+        this.camera.setZoom(to).catch(() => undefined);
+        out.textContent = to.toFixed(1) + '×';
       },
     });
     this.zoomRow.append(h('label', { class: 'slider' }, h('span', {}, 'Zoom'), input, out));
-    this.zoomRow.append(h('p', { class: 'muted' }, 'Changing zoom moves the card in the picture: re-place the corners afterwards.'));
+    this.zoomRow.append(h('p', { class: 'muted' }, 'The corners follow the zoom; check them afterwards.'));
   }
 
   close(cancelled = false) {
     this.open = false;
     this.el.hidden = true;
     cancelAnimationFrame(this.raf);
-    if (cancelled) this.onCancel();
+    if (!cancelled) return;
+    // A camera check switched cameras but the new corners were not saved: go back.
+    if (this.deviceId() !== this.openedWith) void this.switchCamera(this.openedWith).finally(() => this.onCancel());
+    else this.onCancel();
+  }
+
+  private deviceId(): string | undefined {
+    return (this.camera.track?.getSettings() as MediaTrackSettings | undefined)?.deviceId;
   }
 
   private reset() {
@@ -201,7 +224,7 @@ export class CalibrationView {
       corners: this.corners.map((p) => ({ x: p.x / vw, y: p.y / vh })) as Calibration['corners'],
       videoW: vw,
       videoH: vh,
-      zoom: this.camera.zoom,
+      zoom: this.camera.caps.zoom ? this.zoomNow : this.camera.zoom,
       collectorRoi: { ...this.collectorRoi },
       titleRoi: { ...this.titleRoi },
       savedAt: new Date().toISOString(),
@@ -299,38 +322,113 @@ export class CalibrationView {
    * Auto: finds the card outline in the current frame, then picks which end is the title by
    * reading the collector line both ways (the orientation where OCR finds set/number wins).
    */
-  private async autoDetect() {
+  private async autoDetect(quiet = false) {
     if (this.detecting || !this.camera.width) return;
     this.detecting = true;
     this.autoBtn.disabled = true;
     this.autoBtn.textContent = 'Finding…';
     try {
-      const frame = this.grabber.grab(this.camera.video);
-      const vw = frame.width,
-        vh = frame.height;
-      const scale = Math.min(1, 480 / Math.max(vw, vh));
-      const small = document.createElement('canvas');
-      small.width = Math.round(vw * scale);
-      small.height = Math.round(vh * scale);
-      const sctx = small.getContext('2d', { willReadFrequently: true })!;
-      sctx.drawImage(frame, 0, 0, small.width, small.height);
-      const rgba = sctx.getImageData(0, 0, small.width, small.height).data;
-      const gray = new Uint8ClampedArray(small.width * small.height);
-      for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
-      const found = detectCard({ w: small.width, h: small.height, data: gray });
-      if (!found) {
-        toast('No card found — place one card in the zone, or tap the corners yourself.', 3500);
+      const quad = this.findQuad();
+      if (!quad) {
+        if (!quiet) toast('No card found — place one card in the zone, or tap the corners yourself.', 3500);
         return;
       }
-      const quad = found.quad.map((p) => ({ x: p.x / scale, y: p.y / scale }));
       this.autoBtn.textContent = 'Checking…';
       const [up, down] = await Promise.all([this.orientationScore(quad), this.orientationScore(flipQuad(quad))]);
       this.corners = down > up ? flipQuad(quad) : quad;
-      toast(down === up ? 'Card found — check that the title is at the top (Flip 180° if not).' : 'Card found. Drag a corner to fine-tune.', 3000);
+      if (!quiet) toast(down === up ? 'Card found — check that the title is at the top (Flip 180° if not).' : 'Card found. Drag a corner to fine-tune.', 3000);
     } finally {
       this.detecting = false;
       this.autoBtn.disabled = false;
       this.autoBtn.textContent = 'Auto';
+    }
+  }
+
+  /** Grabs a frame and finds the card outline in it (video px), or null. */
+  private findQuad(): Point[] | null {
+    const frame = this.grabber.grab(this.camera.video);
+    const vw = frame.width,
+      vh = frame.height;
+    const scale = Math.min(1, 480 / Math.max(vw, vh));
+    const small = document.createElement('canvas');
+    small.width = Math.round(vw * scale);
+    small.height = Math.round(vh * scale);
+    const sctx = small.getContext('2d', { willReadFrequently: true })!;
+    sctx.drawImage(frame, 0, 0, small.width, small.height);
+    const rgba = sctx.getImageData(0, 0, small.width, small.height).data;
+    const gray = new Uint8ClampedArray(small.width * small.height);
+    for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
+    const found = detectCard({ w: small.width, h: small.height, data: gray });
+    return found ? found.quad.map((p) => ({ x: p.x / scale, y: p.y / scale })) : null;
+  }
+
+  /** Read quality of the card in view with this camera (best of both orientations), or null if no card. */
+  private measureCard(): { score: number; quality: Quality } | null {
+    const quad = this.findQuad();
+    if (!quad) return null;
+    let best: { score: number; quality: Quality } | null = null;
+    for (const q of [quad, flipQuad(quad)]) {
+      const geom = this.geometryFor(q);
+      if (!geom) continue;
+      const b = geom.roiBox(this.collectorRoi);
+      const quality = geom.quality(this.grabber.region(b.x, b.y, b.w, b.h), this.collectorRoi);
+      const score = cameraScore(quality);
+      if (!best || score > best.score) best = { score, quality };
+    }
+    return best;
+  }
+
+  /**
+   * Best camera: opens every back camera in turn, measures how well it sees the card's collector
+   * line (focus, contrast, glare, pixels per mm), keeps the best one and finds the corners with it.
+   */
+  private async findBestCamera() {
+    if (this.detecting) return;
+    const cams = backCameras(await Camera.listCameras().catch(() => []));
+    if (cams.length < 2) {
+      toast('Only one back camera is available — nothing to compare.', 3000);
+      return;
+    }
+    this.detecting = true;
+    this.bestBtn.disabled = this.autoBtn.disabled = true;
+    const before = this.deviceId();
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const results: { id: string; label: string; score: number; quality: Quality }[] = [];
+    try {
+      for (const [i, cam] of cams.entries()) {
+        this.busyText = `Testing camera ${i + 1}/${cams.length}${cam.label ? `: ${cam.label}` : ''}…`;
+        try {
+          await this.switchCamera(cam.deviceId);
+        } catch {
+          continue; // a camera that cannot be opened is simply skipped
+        }
+        await wait(1500); // focus and exposure settle
+        const m = this.measureCard();
+        if (m) results.push({ id: cam.deviceId, label: cam.label, ...m });
+      }
+      results.sort((a, b) => b.score - a.score);
+      const best = results[0];
+      if (!best) {
+        await this.switchCamera(before).catch(() => undefined);
+        toast('No camera found a card — place one card in the zone and try again.', 3500);
+        return;
+      }
+      this.busyText = 'Finding the card…';
+      await this.switchCamera(best.id);
+      this.buildZoom();
+      await wait(1200);
+      this.corners = [];
+      this.detecting = false;
+      await this.autoDetect(true);
+      const word = best.quality.overall === 'good' ? 'Good' : best.quality.overall === 'ok' ? 'OK' : 'Poor';
+      toast(`Best camera: ${best.label || 'camera ' + (cams.findIndex((c) => c.deviceId === best.id) + 1)} (read quality ${word}). Save to keep it.`, 4000);
+    } catch (e) {
+      toast(`Camera check failed: ${e instanceof Error ? e.message : e}`, 3500);
+      await this.switchCamera(before).catch(() => undefined);
+    } finally {
+      this.busyText = '';
+      this.detecting = false;
+      this.bestBtn.disabled = this.autoBtn.disabled = false;
     }
   }
 
@@ -410,8 +508,9 @@ export class CalibrationView {
       ctx.fillText(String(i + 1), p.x + 13, p.y - 13);
     });
 
-    this.hint.textContent =
-      n < 4
+    this.hint.textContent = this.busyText
+      ? this.busyText
+      : n < 4
         ? n === 0
           ? 'Press Auto to find the card, or tap its top-left corner (title side = top).'
           : `Tap the card's ${LABELS[n].toLowerCase()} corner (${n + 1}/4). Top = title side.`

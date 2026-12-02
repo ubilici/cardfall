@@ -127,3 +127,13 @@ export function isConvexQuad(q: Point[]): boolean {
   }
   return true;
 }
+
+/**
+ * Where points move when the camera zoom changes from `from` to `to` (both × factors): zoom scales
+ * the picture about its centre. Works on normalised (0–1) or pixel points via `cx`/`cy`.
+ */
+export function rezoomPoints<T extends Point>(pts: T[], from: number, to: number, cx = 0.5, cy = 0.5): T[] {
+  const k = to / from;
+  if (!isFinite(k) || k <= 0 || k === 1) return pts.map((p) => ({ ...p }));
+  return pts.map((p) => ({ ...p, x: cx + (p.x - cx) * k, y: cy + (p.y - cy) * k }));
+}

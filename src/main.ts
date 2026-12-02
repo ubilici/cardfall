@@ -9,7 +9,8 @@ import { configureSound, playShutter, unlockAudio } from './sound';
 import { CardGeometry, captureFrame, recognize, type Capture, type Recognition } from './recognize';
 import { knownSetCodes } from './scryfall';
 import { addEntry, allEntries, entryFromRecognition, loadSession, removeEntry, setExportContext, updateEntry, type ScanEntry } from './session';
-import { aspectMismatch, loadCalibration, loadSettings, saveCalibration, type Calibration } from './store';
+import { rezoomPoints } from './geometry';
+import { aspectMismatch, loadCalibration, loadSettings, saveCalibration, saveSettings, type Calibration } from './store';
 import { CalibrationView } from './ui/calibrate';
 import { creditLine } from './ui/credit';
 import { detectDevice, gateFor, isStandalone, showGate, topInset } from './ui/gate';
@@ -49,7 +50,7 @@ calibView.advanced = settings.advanced;
 const review = new ReviewView();
 review.showDebug = settings.advanced && settings.showDebug;
 const logView = new LogView(() => closePanel());
-const settingsView = new SettingsView(settings, camera, onSettingsChange, () => closePanel(), () => openPanel(logView));
+const settingsView = new SettingsView(settings, camera, onSettingsChange, () => closePanel(), () => openPanel(logView), changeZoom);
 const inventoryView = new InventoryView(() => closePanel());
 document.getElementById('app')!.append(calibView.el, review.el, logView.el, settingsView.el, inventoryView.el);
 
@@ -186,8 +187,27 @@ async function pumpReview() {
 
 review.onInteract = (active) => {
   if (active) motion.pause();
-  else if (!panelOpen) motion.resume();
+  else if (!panelOpen && !userPaused) motion.resume();
 };
+
+// ---- tap the centre of the picture: pause / resume automatic capture --------------------
+
+let userPaused = false;
+const pauseBadge = $('#pause-badge');
+function setUserPaused(on: boolean) {
+  userPaused = on;
+  pauseBadge.hidden = !on;
+  if (on) motion.pause();
+  else if (!panelOpen && !review.isOpen) motion.resume();
+  updateStatus();
+}
+stage.addEventListener('click', (e) => {
+  if (!geom || panelOpen || review.isOpen || !$('#start').hidden) return;
+  const r = stage.getBoundingClientRect();
+  const dx = Math.abs(e.clientX - (r.left + r.width / 2)) / r.width;
+  const dy = Math.abs(e.clientY - (r.top + r.height / 2)) / r.height;
+  if (dx < 0.25 && dy < 0.2) setUserPaused(!userPaused); // the central half-width × 40%-height area
+});
 
 /** First card in the inventory: ask the browser to keep our storage (no prompt in Chrome/Safari). */
 function askPersistenceOnce() {
@@ -256,11 +276,36 @@ function openCalibration() {
 
 calibView.onSave = (cal) => {
   calibration = cal;
+  setUserPaused(false);
   saveCalibration(cal);
   panelOpen = false;
   rebuildGeometry();
   startMotion(true);
   toast('Calibration saved');
+};
+/**
+ * Zoom from Settings: the picture scales about its centre, so the calibrated corners are scaled the
+ * same way and the scanner keeps working without recalibrating (worth a check afterwards).
+ */
+function changeZoom(z: number) {
+  if (calibration) {
+    const from = calibration.zoom ?? camera.zoom ?? camera.caps.zoom?.min ?? 1;
+    calibration = { ...calibration, zoom: z, corners: rezoomPoints(calibration.corners, from, z) as Calibration['corners'] };
+    saveCalibration(calibration);
+    rebuildGeometry();
+  }
+  void camera.setZoom(z).then(
+    () => motion.resetReference(), // the new view of the zone is not a new card
+    () => undefined,
+  );
+}
+
+calibView.switchCamera = async (deviceId) => {
+  settings.deviceId = deviceId;
+  saveSettings(settings);
+  await camera.start(settings);
+  torchBtn.hidden = !camera.caps.torch;
+  torchBtn.classList.remove('on');
 };
 calibView.onCancel = () => {
   panelOpen = false;
@@ -272,7 +317,7 @@ calibView.onCancel = () => {
 function startMotion(resetRef: boolean) {
   if (!geom) return;
   if (motion.state === 'stopped') motion.start();
-  else if (motion.state === 'paused') motion.resume();
+  else if (motion.state === 'paused' && !userPaused) motion.resume();
   if (resetRef) motion.resetReference();
   updateStatus();
 }
@@ -290,7 +335,7 @@ function closePanel() {
   inventoryView.hide();
   if (panelOpen && calibView.el.hidden) {
     panelOpen = false;
-    if (!review.isOpen) motion.resume();
+    if (!review.isOpen && !userPaused) motion.resume();
   }
   void ensureCameraLive();
   updateStatus();
