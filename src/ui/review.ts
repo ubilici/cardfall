@@ -258,7 +258,7 @@ export class ReviewView {
     const status = h('div', { class: 'edit-status muted' });
     let debounce = 0;
     let seq = 0;
-    const refetch = () => {
+    const refetch = (delay = 450) => {
       clearTimeout(debounce);
       debounce = window.setTimeout(async () => {
         const set = setIn.value.trim().toLowerCase();
@@ -282,10 +282,36 @@ export class ReviewView {
         } catch (e) {
           status.textContent = e instanceof Error ? e.message : String(e);
         }
-      }, 450);
+      }, delay);
     };
-    setIn.addEventListener('input', refetch);
-    numIn.addEventListener('input', refetch);
+    setIn.addEventListener('input', () => refetch());
+    numIn.addEventListener('input', () => refetch());
+
+    // The List reprints carry the original set code + a small planeswalker symbol, which OCR
+    // reads as the original printing. Scryfall files them under "plst" as "SET-number".
+    const onList = c?.set === 'plst';
+    const listBtn = c
+      ? h(
+          'button',
+          {
+            class: `small ${onList ? 'on' : ''}`,
+            title: 'Cards from The List have a small planeswalker symbol next to the set code',
+            onclick: () => {
+              if (onList) {
+                const m = /^([A-Za-z0-9]+)-(.+)$/.exec(c.collector_number);
+                if (!m) return;
+                setIn.value = m[1].toUpperCase();
+                numIn.value = m[2];
+              } else {
+                setIn.value = 'PLST';
+                numIn.value = `${c.set.toUpperCase()}-${c.collector_number}`;
+              }
+              refetch(0);
+            },
+          },
+          onList ? '✓ The List (tap for original)' : 'From The List?',
+        )
+      : null;
 
     const finishes = (c?.finishes ?? ['nonfoil', 'foil']) as Finish[];
     const finishBtns = h(
@@ -315,6 +341,7 @@ export class ReviewView {
       { class: 'editor' },
       h('div', { class: 'row' }, h('label', {}, 'Set', setIn), h('label', {}, 'Number', numIn)),
       finishBtns,
+      listBtn,
       status,
       h(
         'div',

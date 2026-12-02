@@ -1241,3 +1241,11 @@ button.wide {
   white-space: nowrap;
   padding: 8px 4px;
 }
+
+.editor > button.small {
+  margin-top: 10px;
+}
+.editor > button.small.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
