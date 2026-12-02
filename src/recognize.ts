@@ -181,13 +181,14 @@ export function separatorFromShape(img: GrayImage, ocr: OcrResult, p: ParsedColl
   if (!lw) return { note: 'separator: glued to set code, not measurable' };
   const textH = sw.bbox.y1 - sw.bbox.y0;
   const blob = largestBlob(img, sw.bbox.x1 + 2, Math.min(sw.bbox.y0, lw.bbox.y0) - 2, lw.bbox.x0 - 2, Math.max(sw.bbox.y1, lw.bbox.y1) + 2, textH);
-  if (!blob || blob.relSize < 0.2 || blob.relSize > 1.3) return { note: `separator: no glyph (${blob ? blob.relSize.toFixed(2) : '-'})` };
+  if (!blob || blob.relSize < 0.2 || blob.relSize > 1.2) return { note: `separator: no glyph (${blob ? blob.relSize.toFixed(2) : '-'})` };
   const desc = `separator: fill ${blob.fill.toFixed(2)}, top ${blob.topRatio.toFixed(2)}, ${blob.w}×${blob.h}px, ${blob.relSize.toFixed(2)}×text`;
   // Star: spiky top and/or low fill. Disc: wide top and high fill.
+  // Calling a non-foil "foil" inflates the value, so only a clear star counts; everything else is non-foil.
   const starScore = (0.7 - blob.fill) * 2 + (0.5 - blob.topRatio);
-  if (starScore > 0.15) return { foil: true, note: `${desc} → ★ foil` };
-  if (starScore < -0.1) return { foil: false, note: `${desc} → • non-foil` };
-  return { note: `${desc} → unsure` };
+  const score = `star score ${starScore.toFixed(2)}`;
+  if (starScore > 0.3 && blob.relSize >= 0.3) return { foil: true, note: `${desc}, ${score} → ★ foil` };
+  return { foil: false, note: `${desc}, ${score} → • non-foil` };
 }
 
 async function lookupBySetNumber(p: ParsedCollector, log: string[]): Promise<ScryCard | null> {
@@ -203,7 +204,8 @@ async function lookupBySetNumber(p: ParsedCollector, log: string[]): Promise<Scr
   return null;
 }
 
-export async function recognize(cap: Capture): Promise<Recognition> {
+export async function recognize(cap: Capture, opts: { detectFoil?: boolean } = {}): Promise<Recognition> {
+  const detectFoil = opts.detectFoil ?? true;
   const t0 = performance.now();
   const { geom } = cap;
   const cal = geom.cal;
@@ -255,6 +257,7 @@ export async function recognize(cap: Capture): Promise<Recognition> {
       const sep = separatorFromShape(paddedNorm, r, p);
       log.push(`  ${sep.note}`);
       if (sep.foil !== undefined) p.foil = sep.foil;
+      if (!detectFoil) p.foil = false;
       parses.push(p);
       log.push(`  → set ${p.setCode ?? '?'} [${p.setCandidates.join(',')}] # ${p.collectorNumber ?? '?'} lang ${p.lang ?? '?'} foil ${p.foil ?? '?'}`);
       rec.parsed = mergeParses(parses);

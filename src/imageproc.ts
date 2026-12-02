@@ -314,7 +314,9 @@ export function largestBlob(g: GrayImage, x0: number, y0: number, x1: number, y1
           stack.push(nx, ny);
         }
       }
-      if (count > bestCount) {
+      // Blobs cut by the left/right edge are slivers of the neighbouring letters, not the separator.
+      const touchesEdge = bx0 === x0 || bx1 === x1 - 1;
+      if (!touchesEdge && count > bestCount) {
         bestCount = count;
         best = id;
         bestBox = [bx0, by0, bx1, by1];

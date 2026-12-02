@@ -176,6 +176,22 @@ export function setCondition(key: string, condition: Condition) {
   emit();
 }
 
+/** Changes foil/non-foil of all copies. Prices of the new finish are fetched on the next refresh. */
+export function setFinish(key: string, finish: Finish): string {
+  const item = items.get(key);
+  if (!item || item.finish === finish) return key;
+  const newKey = itemKey(item.scryfallId, finish, item.condition);
+  const target = items.get(newKey);
+  save({ ...item, copies: [] });
+  save(
+    target
+      ? { ...target, copies: [...target.copies, ...item.copies] }
+      : { ...item, key: newKey, finish, prices: { cardmarket: null, tcgplayer: null, cardkingdom: null }, pricesUpdatedAt: undefined },
+  );
+  emit();
+  return newKey;
+}
+
 export function deleteItem(key: string) {
   const item = items.get(key);
   if (item) save({ ...item, copies: [] });

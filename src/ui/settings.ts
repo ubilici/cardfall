@@ -117,6 +117,12 @@ export class SettingsView {
           (v) => update({ defaultCondition: v }),
         ),
       ),
+      h(
+        'label',
+        { class: 'check' },
+        h('input', { type: 'checkbox', checked: s.detectFoil, onchange: (e: Event) => update({ detectFoil: (e.target as HTMLInputElement).checked }) }),
+        'Detect foil from the ★ next to the set code (off = always non-foil)',
+      ),
       h('h3', {}, 'Review'),
       h(
         'label',

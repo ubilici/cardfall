@@ -124,7 +124,7 @@ async function processQueue() {
     while (captureQueue.length) {
       const cap = captureQueue.shift()!;
       updateStatus();
-      const rec = await recognize(cap);
+      const rec = await recognize(cap, { detectFoil: settings.detectFoil });
       const entry = entryFromRecognition(cap.id, cap.thumb, rec);
       addEntry(entry);
       if (rec.empty) {
@@ -325,6 +325,11 @@ $('#btn-start').onclick = async () => {
     err.textContent = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
   }
 };
+
+// No text selection / long-press menu outside form fields (CSS covers most browsers; this covers the rest).
+const isField = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closest('input, textarea, select');
+document.addEventListener('selectstart', (e) => !isField(e.target) && e.preventDefault());
+document.addEventListener('contextmenu', (e) => !isField(e.target) && e.preventDefault());
 
 void loadSession();
 void loadInventory().then(() => {

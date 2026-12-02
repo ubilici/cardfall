@@ -32,8 +32,9 @@ describe('parseCollectorText', () => {
     const p = parseCollectorText('0201 M\nMOM ★ EN', SETS);
     expect(p.foil).toBe(true);
     expect(p.setCandidates[0]).toBe('mom');
+    // '*' is what OCR often makes of a plain bullet: not evidence of foil
     const q = parseCollectorText('0201 M\nMOM * EN', SETS);
-    expect(q.foil).toBe(true);
+    expect(q.foil).toBeUndefined();
   });
 
   it('fixes OCR digit/letter confusion in set code and number', () => {

@@ -23,7 +23,8 @@ export const PRINTED_LANGS: Record<string, string> = {
 };
 
 const RARITIES = new Set(['C', 'U', 'R', 'M', 'S', 'L', 'T', 'P']);
-const FOIL_SEPARATORS = /[★☆*✱✶✷✸%#]/;
+// Only an explicit star counts: Tesseract often reads a plain bullet as '*', so '*' stays 'unknown'.
+const FOIL_SEPARATORS = /[★☆✱✶✷✸]/;
 const NONFOIL_SEPARATORS = /[•·∙●◦.,\-–_°oOeE]/;
 
 export interface ParsedCollector {

@@ -19,6 +19,8 @@ export interface Settings {
   /** Status and condition given to newly scanned copies. */
   defaultStatus: CopyStatus;
   defaultCondition: Condition;
+  /** Off = every scan is non-foil (unless the printing only exists as foil). */
+  detectFoil: boolean;
 }
 
 const SETTINGS_KEY = 'cardfall.settings.v1';
@@ -31,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showDebug: true,
   defaultStatus: 'keep',
   defaultCondition: 'NM',
+  detectFoil: true,
 };
 
 export function loadSettings(): Settings {
