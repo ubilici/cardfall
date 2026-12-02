@@ -143,12 +143,14 @@ select {
 /* ---- stage ---------------------------------------------------------------------- */
 
 /* Solid bars fixed to the top and bottom edges, camera in between (nothing hazy drawn over the
-   picture). Fixed, opaque edge bars also let iOS Safari tint its status bar / toolbar areas with their
-   colour instead of blurring the content under them. --top-h / --bottom-h are measured in main.ts. */
+   picture). iOS 26 samples the fixed, full-width, opaque box at the top edge for the status bar colour;
+   without one it blurs the top of the page. So the top bar, the start screen and #app (behind panels
+   and overlays) all carry a solid background and no backdrop-filter. --top-h / --bottom-h: main.ts. */
 #app {
   position: fixed;
   inset: 0;
   overflow: hidden;
+  background: var(--bg);
 }
 #stage {
   position: fixed;
@@ -278,7 +280,7 @@ select {
 }
 
 #start {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 50;
   background: var(--bg);

@@ -8,12 +8,23 @@ Last updated: 2026-12-02
 
 ---
 
+## 0. Re-add the app to the Home Screen (once, since 0.6.1)
+
+- [ ] **What:** remove the old Cardfall icon and add it again, so iOS stops leaving a gap at the bottom and
+  blurring the top bar. The app shows these steps itself while the old icon is in use.
+- **How:**
+  1. **Back up first:** inventory → **⋯** → **Download backup** (removing the icon also removes its saved cards).
+  2. Remove Cardfall from the Home Screen.
+  3. Open the site in Safari → Share (iOS 26: **⋯** → Share) → **Add to Home Screen**.
+  4. In the new app: inventory → **⋯** → **Restore…** with the backup file.
+- **Then:** send a screenshot of the scanner screen so the full-screen layout can be confirmed.
+
 ## 1. Debug export (most important)
 
-- [ ] **What:** Scan log (☰) → **Export debug JSON** (`cardfall-scans-<date>.json`).
+- [ ] **What:** Scan log (clock icon, top right) → **Export debug JSON** (`cardfall-scans-<date>.json`).
 - **Format:** the JSON exactly as the app downloads it, **unmodified**. It can be a few MB (it contains crops).
 - **How:**
-  1. Put the phone in the drop stand, calibrate (⌖, Auto or tap the corners), check the quality indicator.
+  1. Put the phone in the drop stand, calibrate (frame icon, Auto or tap the corners), check the quality indicator.
   2. Scan **30–50 cards**, as mixed as possible:
      - at least **10 foils** and **10 non-foils** (the foil threshold is tuned with these),
      - a few **old-frame** cards (pre-2015, no set code printed),

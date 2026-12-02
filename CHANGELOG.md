@@ -4,6 +4,15 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history.
 
+## [0.6.1] — 2026-12-02
+
+### Fixed
+- iPhone Home Screen app: no more gap under the bottom bar and no blur over the top bar. The translucent status
+  bar style made iOS 26 lay the app out one status bar short and blur the top of the page; the app now starts
+  below an opaque status bar that takes the top bar's colour. Icons added with the old setup show a
+  *Re-add to Home Screen* screen (back up → remove → add again → restore) until they are replaced.
+- Start screen, panels and overlays keep a solid colour at the top edge too (an e2e test checks the rule).
+
 ## [0.6.0] — 2026-12-02
 
 ### Added

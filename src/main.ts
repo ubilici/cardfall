@@ -12,7 +12,7 @@ import { addEntry, allEntries, entryFromRecognition, loadSession, removeEntry, s
 import { aspectMismatch, loadCalibration, loadSettings, saveCalibration, type Calibration } from './store';
 import { CalibrationView } from './ui/calibrate';
 import { creditLine } from './ui/credit';
-import { detectDevice, gateFor, isStandalone, showGate } from './ui/gate';
+import { detectDevice, gateFor, isStandalone, showGate, topInset } from './ui/gate';
 import { $, toast } from './ui/dom';
 import { bump, flyTo, shutter, tickNumber } from './ui/fx';
 import { LogView } from './ui/log';
@@ -401,11 +401,11 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 
 $('#start-credit').append(creditLine());
 {
-  const gate = gateFor(detectDevice(), isStandalone());
+  const gate = gateFor(detectDevice(), isStandalone(), location.search, topInset(), matchMedia('(orientation: portrait)').matches);
   if (gate) showGate($('#gate'), $('#start-main'), gate);
 }
-// Bars are fixed to the screen edges (iOS Safari tints its status/toolbar areas from them instead of
-// blurring); the camera stage fills the space between, so it tracks their measured heights.
+// Bars are fixed to the screen edges: iOS takes the status bar colour from the opaque top bar instead of
+// blurring what is under it. The camera stage fills the space between, so it tracks their heights.
 {
   const app = $('#app');
   const sync = () => {

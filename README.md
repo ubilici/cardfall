@@ -51,7 +51,7 @@ thresholds — which needs debug exports from real sessions (see
   Fine-tune by dragging (half speed + magnifier); **Flip 180°** if the title ends up at the bottom. The read
   regions (collector line, title) follow from the corners via a perspective transform and can be adjusted
   under *Details → Adjust read regions*. Zoom slider where the camera supports it. Saved in `localStorage`;
-  ⌖ recalibrates.
+  The calibrate button (frame icon) recalibrates.
 - **Read-quality indicator** — focus (edge sharpness), contrast, glare and resolution (camera px per mm on
   the card) of the collector region, live in calibration and in the scan view.
 - **Motion detection** — low-res frame diff of the card zone; a capture fires once the zone has been still
@@ -75,7 +75,7 @@ thresholds — which needs debug exports from real sessions (see
   → neutral blip, failed read → soft "nope". Mute, volume and a preview are in Settings.
 - **Fly to inventory** — the card shrinks into the counter, which counts up with the per-site totals.
   **Undo** removes the last card; any scan can also be undone from the scan log.
-- **Scan log** (☰) — every capture with OCR text, crops, quality and the decision trail.
+- **Scan log** (clock icon) — every capture with OCR text, crops, quality and the decision trail.
   **Export debug JSON** includes the setup (camera, resolution, settings, read regions) for remote tuning.
 
 ### 📦 Inventory & prices
@@ -176,7 +176,7 @@ npm run replay -- path/to/cardfall-scans.json
    in calibration (or tap the corners).
 2. Open *Details*: the blue crop must show the two collector lines (`0123 R` / `SET • EN`). Aim for
    *Read quality: Good*; if *Resolution* is yellow/red, try 4K in Settings or the zoom slider.
-3. Drop cards. Correct misreads in the review window; every scan is in ☰ — export the debug JSON and
+3. Drop cards. Correct misreads in the review window; every scan is in the scan log (clock icon) — export the debug JSON and
    check it with the replay tool (or send it over, see [docs/needed-from-user.md](docs/needed-from-user.md)).
 
 ## 📚 Data sources

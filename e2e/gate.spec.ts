@@ -30,3 +30,32 @@ test.describe('iPhone Safari', () => {
     await expect(page.locator('#btn-start')).toBeVisible();
   });
 });
+
+/**
+ * iOS 26 colours the status bar from the first fixed/sticky box under the top-centre point (4px down)
+ * if it is ≥90% wide with an opaque background and no backdrop-filter; otherwise it blurs the top of
+ * the page. This mirrors that rule so layout changes cannot bring the blur back unnoticed.
+ */
+async function topEdgeQualifies(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    let el = document.elementFromPoint(innerWidth / 2, 4) as HTMLElement | null;
+    while (el && !['fixed', 'sticky'].includes(getComputedStyle(el).position)) el = el.parentElement;
+    if (!el) return 'no fixed box at the top edge';
+    const cs = getComputedStyle(el);
+    if (el.getBoundingClientRect().width < innerWidth * 0.9) return `${el.id || el.className} is too narrow`;
+    if (cs.backdropFilter && cs.backdropFilter !== 'none') return 'backdrop-filter on the top box';
+    const m = cs.backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
+    const alpha = m.length === 4 ? m[3] : m.length === 3 ? 1 : 0;
+    return alpha >= 0.75 ? 'ok' : `${el.id || el.className} background is not opaque (${cs.backgroundColor})`;
+  });
+}
+
+test('the top edge gives iOS a solid status bar colour (no edge blur)', async ({ page }) => {
+  await mockScryfall(page);
+  await page.goto('/');
+  expect(await topEdgeQualifies(page)).toBe('ok'); // start screen
+  await page.evaluate(() => (document.getElementById('start')!.hidden = true));
+  expect(await topEdgeQualifies(page)).toBe('ok'); // scanner with the top bar
+  await page.click('#btn-settings');
+  expect(await topEdgeQualifies(page)).toBe('ok'); // a full-screen panel
+});

@@ -6,6 +6,8 @@ import { h, clear } from './dom';
  * runs it full screen without browser bars. Both can be skipped.
  */
 
+export type Gate = 'desktop' | 'install' | 'reinstall';
+
 export type Device = 'ios' | 'android' | 'mobile' | 'desktop';
 
 export function detectDevice(nav: Navigator = navigator, coarse = matchMedia('(pointer: coarse)').matches): Device {
@@ -26,8 +28,21 @@ export function isStandalone(): boolean {
 
 const SKIP_DESKTOP = 'cardfall.gate.desktop';
 
+/**
+ * Top safe-area inset in CSS px. In an iOS Home Screen app it is 0 when the page starts below the
+ * status bar (current setup) and the status bar height when the app was installed with the old
+ * translucent status bar, which iOS keeps until the app is removed and added again.
+ */
+export function topInset(): number {
+  const probe = h('div', { style: 'position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none' });
+  document.body.append(probe);
+  const v = probe.offsetHeight;
+  probe.remove();
+  return v;
+}
+
 /** Which gate to show first, or null to go straight to "Start camera". */
-export function gateFor(device: Device, standalone: boolean, search = location.search): 'desktop' | 'install' | null {
+export function gateFor(device: Device, standalone: boolean, search = location.search, inset = 0, portrait = true): Gate | null {
   if (new URLSearchParams(search).has('nogate')) return null;
   if (device === 'desktop') {
     try {
@@ -38,11 +53,13 @@ export function gateFor(device: Device, standalone: boolean, search = location.s
     return 'desktop';
   }
   if (device === 'ios' && !standalone) return 'install';
+  // Installed with the old translucent status bar: bottom gap + blurred top bar until reinstalled.
+  if (device === 'ios' && standalone && portrait && inset > 20) return 'reinstall';
   return null;
 }
 
 /** Renders the gate into `box`; `onContinue` hides it and shows the normal start screen. */
-export function showGate(box: HTMLElement, main: HTMLElement, kind: 'desktop' | 'install') {
+export function showGate(box: HTMLElement, main: HTMLElement, kind: Gate) {
   clear(box);
   const done = () => {
     box.hidden = true;
@@ -81,6 +98,20 @@ export function showGate(box: HTMLElement, main: HTMLElement, kind: 'desktop' | 
       code.make();
       qr.innerHTML = code.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
     });
+  } else if (kind === 'reinstall') {
+    box.append(
+      h('p', { class: 'gate-title' }, 'Re-add Cardfall to your Home Screen'),
+      h('p', { class: 'muted' }, 'This icon was added with an older setup, so iOS leaves a gap at the bottom and blurs the top bar. Adding it again fixes both.'),
+      h(
+        'ol',
+        { class: 'gate-steps' },
+        h('li', {}, h('b', {}, 'Back up first'), ': continue below, open the inventory → ', h('b', {}, '⋯'), ' → ', h('b', {}, 'Download backup'), '. Removing the icon also removes its saved cards.'),
+        h('li', {}, 'Remove Cardfall from the Home Screen.'),
+        h('li', {}, 'Open the site in Safari: Share (iOS 26: ', h('b', {}, '⋯'), ' → Share) → ', h('b', {}, 'Add to Home Screen'), '.'),
+        h('li', {}, 'In the new app: inventory → ', h('b', {}, '⋯'), ' → ', h('b', {}, 'Restore…'), ' with the backup file.'),
+      ),
+      h('button', { class: 'link', onclick: done }, 'Continue'),
+    );
   } else {
     box.append(
       h('p', { class: 'gate-title' }, 'Add Cardfall to your Home Screen'),
@@ -92,7 +123,7 @@ export function showGate(box: HTMLElement, main: HTMLElement, kind: 'desktop' | 
         h('li', {}, 'Choose ', h('b', {}, 'Add to Home Screen'), ' and keep ', h('b', {}, 'Open as Web App'), ' on.'),
         h('li', {}, 'Open Cardfall from the Home Screen icon.'),
       ),
-      h('p', { class: 'muted small' }, 'Cards saved in the browser stay there: move them with Inventory → ⋯ → Backup.'),
+      h('p', { class: 'muted small' }, 'Cards saved in the browser stay there: move them with inventory → ⋯ → Download backup / Restore….'),
       h('button', { class: 'link', onclick: done }, 'Continue in the browser'),
     );
   }

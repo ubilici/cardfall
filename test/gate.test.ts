@@ -20,4 +20,11 @@ describe('gateFor', () => {
     expect(gateFor('android', false, '')).toBeNull();
     expect(gateFor('ios', false, '?nogate')).toBeNull();
   });
+
+  it('asks old installs (translucent status bar, top inset) to re-add the app, in portrait only', () => {
+    expect(gateFor('ios', true, '', 62, true)).toBe('reinstall');
+    expect(gateFor('ios', true, '', 0, true)).toBeNull();
+    expect(gateFor('ios', true, '', 62, false)).toBeNull();
+    expect(gateFor('android', true, '', 30, true)).toBeNull();
+  });
 });

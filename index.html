@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#0d0f14" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- No apple-mobile-web-app-status-bar-style: "black-translucent" makes iOS 26 Home Screen apps lay out
+         one status bar short (gap at the bottom) and blur the top bar. Without it the status bar takes the
+         colour of the fixed, opaque top bar. -->
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
