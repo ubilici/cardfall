@@ -1254,3 +1254,32 @@ button.wide {
   font-size: 12px;
   color: var(--ok);
 }
+
+/* ---- replay tool -------------------------------------------------------------------- */
+
+#replay {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 16px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.replay-summary {
+  margin: 16px 0;
+  padding: 12px;
+  background: var(--panel);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.replay-row {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) 1fr;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.replay-row.bad {
+  background: rgba(255, 93, 93, 0.08);
+}

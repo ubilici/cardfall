@@ -146,7 +146,7 @@ export function finishFor(card: ScryCard, foil: boolean | undefined): Finish {
 }
 
 /** Best parse out of several OCR passes: prefer one with both set and number. */
-function mergeParses(parses: ParsedCollector[]): ParsedCollector {
+export function mergeParses(parses: ParsedCollector[]): ParsedCollector {
   const score = (p: ParsedCollector) => (p.setCandidates.length ? 2 : 0) + (p.numberCandidates.length ? 2 : 0) + (p.lang ? 1 : 0);
   const sorted = [...parses].sort((a, b) => score(b) - score(a));
   const best = { ...sorted[0] };
@@ -170,7 +170,7 @@ function mergeParses(parses: ParsedCollector[]): ParsedCollector {
  * Classifies the glyph between set code and language (• non-foil, ★ foil) by its shape:
  * a bullet is a compact filled disc, a star has a low fill ratio. OCR often drops this glyph.
  */
-export function separatorFromShape(img: GrayImage, ocr: OcrResult, p: ParsedCollector): { foil?: boolean; note: string } {
+export function separatorFromShape(img: GrayImage, ocr: OcrResult, p: ParsedCollector): { foil?: boolean; note: string; starScore?: number } {
   if (!p.setCode || !p.lang) return { note: 'separator: no set/lang' };
   const words = ocr.words;
   const setUp = p.setCode.toUpperCase();
@@ -187,8 +187,50 @@ export function separatorFromShape(img: GrayImage, ocr: OcrResult, p: ParsedColl
   // Calling a non-foil "foil" inflates the value, so only a clear star counts; everything else is non-foil.
   const starScore = (0.7 - blob.fill) * 2 + (0.5 - blob.topRatio);
   const score = `star score ${starScore.toFixed(2)}`;
-  if (starScore > 0.3 && blob.relSize >= 0.3) return { foil: true, note: `${desc}, ${score} → ★ foil` };
-  return { foil: false, note: `${desc}, ${score} → • non-foil` };
+  if (starScore > 0.3 && blob.relSize >= 0.3) return { foil: true, note: `${desc}, ${score} → ★ foil`, starScore };
+  return { foil: false, note: `${desc}, ${score} → • non-foil`, starScore };
+}
+
+/** Collector crop prepared for OCR: contrast-normalised (dark text on light) and binarised, both padded. */
+export interface CollectorImages {
+  norm: { img: GrayImage; inverted: boolean };
+  paddedNorm: GrayImage;
+  binCanvas: HTMLCanvasElement;
+  normCanvas: HTMLCanvasElement;
+}
+
+export function prepareCollector(raw: GrayImage): CollectorImages {
+  const norm = normalizeForOcr(raw);
+  const bin = adaptiveBinarize(norm.img, Math.round(3 * OCR_PX_PER_MM), 0.15);
+  const paddedNorm = pad(norm.img, 16);
+  return { norm, paddedNorm, binCanvas: grayToCanvas(pad(bin, 16)), normCanvas: grayToCanvas(paddedNorm) };
+}
+
+/** One OCR pass over the collector line + parse + separator shape. Shared by the scanner and the replay tool. */
+export async function readCollectorPass(
+  pass: 'binary' | 'gray',
+  canvas: HTMLCanvasElement,
+  imgs: CollectorImages,
+  knownSets: Set<string>,
+  detectFoil = true,
+): Promise<{ ocr: OcrResult & { pass: string }; parsed: ParsedCollector; separator: string; starScore?: number; notes: string[] }> {
+  const r = await ocrCollector(canvas);
+  const p = parseCollectorText(r.text, knownSets);
+  // Shape check on the normalised image (padded exactly like the OCR input, so word boxes line up).
+  const sep = separatorFromShape(imgs.paddedNorm, r, p);
+  if (sep.foil !== undefined) p.foil = sep.foil;
+  if (!detectFoil) p.foil = false;
+  return {
+    ocr: { ...r, pass },
+    parsed: p,
+    separator: sep.note,
+    starScore: sep.starScore,
+    notes: [
+      `OCR[${pass}] ${r.ms} ms, conf ${Math.round(r.confidence)}: ${JSON.stringify(r.text)}`,
+      `  ${sep.note}`,
+      `  → set ${p.setCode ?? '?'} [${p.setCandidates.join(',')}] # ${p.collectorNumber ?? '?'} lang ${p.lang ?? '?'} foil ${p.foil ?? '?'}`,
+    ],
+  };
 }
 
 async function lookupBySetNumber(p: ParsedCollector, log: string[]): Promise<ScryCard | null> {
@@ -215,12 +257,8 @@ export async function recognize(cap: Capture, opts: { detectFoil?: boolean } = {
   // --- 1. Collector info ------------------------------------------------------------
   const quality = geom.quality(cap.collector, cal.collectorRoi);
   const raw = geom.warpForOcr(cap.collector, cal.collectorRoi);
-  const norm = normalizeForOcr(raw);
-  const bin = adaptiveBinarize(norm.img, Math.round(3 * OCR_PX_PER_MM), 0.15);
-  const paddedBin = pad(bin, 16);
-  const binCanvas = grayToCanvas(paddedBin);
-  const paddedNorm = pad(norm.img, 16);
-  const normCanvas = grayToCanvas(paddedNorm);
+  const imgs = prepareCollector(raw);
+  const { norm, binCanvas, normCanvas } = imgs;
   const rec: Recognition = {
     status: 'failed',
     finish: 'nonfoil',
@@ -249,17 +287,10 @@ export async function recognize(cap: Capture, opts: { detectFoil?: boolean } = {
       ['binary', binCanvas],
       ['gray', normCanvas],
     ] as const) {
-      const r = await ocrCollector(canvas);
-      rec.ocr.collector.push({ ...r, pass });
-      const p = parseCollectorText(r.text, knownSets);
-      log.push(`OCR[${pass}] ${r.ms} ms, conf ${Math.round(r.confidence)}: ${JSON.stringify(r.text)}`);
-      // Shape check on the binary image (padded exactly like the OCR input).
-      const sep = separatorFromShape(paddedNorm, r, p);
-      log.push(`  ${sep.note}`);
-      if (sep.foil !== undefined) p.foil = sep.foil;
-      if (!detectFoil) p.foil = false;
+      const { ocr: r, parsed: p, notes } = await readCollectorPass(pass, canvas, imgs, knownSets, detectFoil);
+      rec.ocr.collector.push(r);
+      log.push(...notes);
       parses.push(p);
-      log.push(`  → set ${p.setCode ?? '?'} [${p.setCandidates.join(',')}] # ${p.collectorNumber ?? '?'} lang ${p.lang ?? '?'} foil ${p.foil ?? '?'}`);
       rec.parsed = mergeParses(parses);
       if (p.setCandidates.length && p.numberCandidates.length) {
         const card = await lookupBySetNumber(p, log);

@@ -21,5 +21,9 @@ export default defineConfig({
   base: './',
   plugins: process.env.HTTPS ? [basicSsl()] : [],
   define: { __APP_VERSION__: JSON.stringify(version()), __OCR_VERSION__: JSON.stringify(ocrVersion) },
-  build: { target: 'es2020' },
+  build: {
+    target: 'es2020',
+    // Second page: the replay tool for debug exports (replay.html).
+    rollupOptions: { input: { main: 'index.html', replay: 'replay.html' } },
+  },
 });

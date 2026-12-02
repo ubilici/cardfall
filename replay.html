@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="./favicon-32.png" type="image/png" sizes="32x32" />
+    <title>Cardfall replay</title>
+  </head>
+  <body>
+    <main id="replay">
+      <h1>Replay debug export</h1>
+      <p class="muted">
+        Re-runs OCR, parsing and foil detection on the crops in a Cardfall debug export (Scan log → Export debug JSON) and
+        compares them with the final card of each scan (including your corrections). Nothing leaves this page.
+      </p>
+      <input id="file" type="file" accept="application/json,.json" />
+      <div id="summary"></div>
+      <div id="rows"></div>
+    </main>
+    <script type="module" src="/src/replay.ts"></script>
+  </body>
+</html>

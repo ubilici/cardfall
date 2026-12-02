@@ -75,6 +75,18 @@ npm run build          # → dist/
 (or manually via *Actions → Deploy to GitHub Pages → Run workflow*).
 Enable it once under *Settings → Pages → Source: GitHub Actions*.
 
+## Replay tool (tuning on real scans)
+
+`replay.html` (also deployed: `…/cardfall/replay.html`) loads a debug export (Scan log → Export debug JSON),
+re-runs OCR, parsing and foil detection on the stored crops and scores them against the final card of each
+scan (your corrections count as the truth). It prints set/number/foil accuracy and the ★ "star score" of
+foil vs non-foil cards, which is what the foil threshold (0.30) should separate. Headless:
+
+```bash
+npm run build
+npm run replay -- path/to/cardfall-scans.json
+```
+
 ## Testing tips (Card Slinger)
 
 1. Fix the phone in the holder, open the app, start the camera, place one card in the zone and calibrate.
