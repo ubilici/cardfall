@@ -31,11 +31,15 @@
         </div>
       </header>
       <footer id="bottombar">
-        <button id="counter" title="Inventory">0 cards</button>
+        <button id="counter" title="Inventory">
+          <span id="c-count">0 cards</span>
+          <span class="c-totals"><span id="t-cm">0.00 €</span><span id="t-tcg">$0.00</span><span id="t-ck">CK $0.00</span></span>
+        </button>
         <button id="btn-undo" hidden>Undo</button>
         <button id="btn-scan" class="primary">Scan now</button>
       </footer>
       <div id="flash"></div>
+      <div id="shutter"><i></i><i></i></div>
       <div id="start">
         <h1>Cardfall</h1>
         <p>Put the phone in the Card Slinger holder, then start the camera.</p>

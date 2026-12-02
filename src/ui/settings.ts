@@ -1,4 +1,5 @@
 import { Camera } from '../camera';
+import { playTier, unlockAudio, type PriceTier } from '../sound';
 import { CONDITIONS, STATUS_LABEL, STATUSES, type Condition, type CopyStatus } from '../inventory';
 import { saveSettings, type Sensitivity, type Settings } from '../store';
 import { h } from './dom';
@@ -122,6 +123,41 @@ export class SettingsView {
         { class: 'check' },
         h('input', { type: 'checkbox', checked: s.detectFoil, onchange: (e: Event) => update({ detectFoil: (e.target as HTMLInputElement).checked }) }),
         'Detect foil from the ★ next to the set code (off = always non-foil)',
+      ),
+      h('h3', {}, 'Sound'),
+      h(
+        'label',
+        { class: 'check' },
+        h('input', { type: 'checkbox', checked: s.sound, onchange: (e: Event) => update({ sound: (e.target as HTMLInputElement).checked }) }),
+        'Price sounds',
+      ),
+      h(
+        'label',
+        { class: 'field' },
+        `Volume: ${Math.round(s.volume * 100)}%`,
+        h('input', {
+          type: 'range',
+          min: 0,
+          max: 1,
+          step: 0.05,
+          value: s.volume,
+          onchange: (e: Event) => {
+            update({ volume: +(e.target as HTMLInputElement).value });
+            this.show();
+          },
+        }),
+      ),
+      h(
+        'div',
+        { class: 'row' },
+        ...(
+          [
+            ['coin', 'Coin  < 1'],
+            ['cash', 'Cash  1–10'],
+            ['jackpot', 'Jackpot  > 10'],
+            ['none', 'No price'],
+          ] as [PriceTier, string][]
+        ).map(([tier, label]) => h('button', { class: 'small', onclick: () => (unlockAudio(), playTier(tier)) }, label)),
       ),
       h('h3', {}, 'Review'),
       h(

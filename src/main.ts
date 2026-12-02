@@ -1,15 +1,17 @@
 import './style.css';
 import { Camera, FrameGrabber } from './camera';
 import { MotionDetector, type MotionState } from './motion';
-import { addCopy, allItems, loadInventory, onInventoryChange, removeCopy } from './inventory';
+import { addCopy, allItems, formatMoney, loadInventory, onInventoryChange, removeCopy, totals } from './inventory';
 import { initOcr } from './ocr';
 import { refreshInventoryPrices } from './prices';
+import { configureSound, playShutter, unlockAudio } from './sound';
 import { CardGeometry, captureFrame, recognize, type Capture, type Recognition } from './recognize';
 import { knownSetCodes } from './scryfall';
 import { addEntry, allEntries, entryFromRecognition, loadSession, removeEntry, updateEntry, type ScanEntry } from './session';
 import { aspectMismatch, loadCalibration, loadSettings, saveCalibration, type Calibration } from './store';
 import { CalibrationView } from './ui/calibrate';
 import { $, toast } from './ui/dom';
+import { bump, flyTo, shutter, tickNumber } from './ui/fx';
 import { LogView } from './ui/log';
 import { InventoryView } from './ui/inventory';
 import { fitCanvas, strokePoly, VideoMapper } from './ui/overlay';
@@ -38,6 +40,7 @@ const motion = new MotionDetector(video, () => geom?.zone() ?? null);
 motion.sensitivity = settings.sensitivity;
 motion.stableMs = settings.stableMs;
 
+configureSound({ enabled: settings.sound, volume: settings.volume });
 const calibView = new CalibrationView(camera, stage);
 const review = new ReviewView();
 review.showDebug = settings.showDebug;
@@ -78,9 +81,22 @@ function updateStatus() {
 }
 motion.onState = updateStatus;
 
+// Bottom-left counter: card count + per-site totals (each in its own currency), counting up on change.
+const countEl = $('#c-count');
+const totalEls = { cardmarket: $('#t-cm'), tcgplayer: $('#t-tcg'), cardkingdom: $('#t-ck') };
+let shownCount = 0;
+const shownTotals = { cardmarket: 0, tcgplayer: 0, cardkingdom: 0 };
 function updateCounter() {
-  const n = allItems().reduce((sum, i) => sum + i.copies.length, 0);
-  counterEl.textContent = `${n} card${n === 1 ? '' : 's'}`;
+  const items = allItems();
+  const n = items.reduce((sum, i) => sum + i.copies.length, 0);
+  tickNumber(countEl, shownCount, n, (v) => `${Math.round(v)} card${Math.round(v) === 1 ? '' : 's'}`);
+  shownCount = n;
+  for (const t of totals(items)) {
+    const el = totalEls[t.site];
+    const prefix = t.site === 'cardkingdom' ? 'CK ' : '';
+    tickNumber(el, shownTotals[t.site], t.total, (v) => prefix + formatMoney(v, t.currency));
+    shownTotals[t.site] = t.total;
+  }
 }
 
 // ---- geometry -------------------------------------------------------------------------
@@ -102,16 +118,11 @@ function rebuildGeometry() {
 
 // ---- capture → recognise → review ----------------------------------------------------
 
-function flash() {
-  const f = $('#flash');
-  f.classList.remove('on');
-  void f.offsetWidth;
-  f.classList.add('on');
-}
 
 motion.onCapture = () => {
   if (!geom) return;
-  flash();
+  shutter();
+  playShutter();
   captureQueue.push(captureFrame(video, grabber, geom));
   updateStatus();
   void processQueue();
@@ -160,6 +171,8 @@ async function pumpReview() {
       });
       updateEntry(entry.id, { ...res.entry, inventory: handle });
       showUndo(entry.id);
+      // Card shrinks into the counter; the numbers count up meanwhile.
+      if (res.fly) void flyTo(res.fly.src, res.fly.rect, counterEl).then(() => bump(counterEl));
     } else updateEntry(entry.id, res.entry);
   }
   reviewing = false;
@@ -270,6 +283,7 @@ async function onSettingsChange(s: typeof settings, cameraChanged: boolean) {
   motion.sensitivity = s.sensitivity;
   motion.stableMs = s.stableMs;
   review.showDebug = s.showDebug;
+  configureSound({ enabled: s.sound, volume: s.volume });
   if (cameraChanged) {
     await startCamera();
     settingsView.show();
@@ -314,6 +328,7 @@ async function startCamera() {
 }
 
 $('#btn-start').onclick = async () => {
+  unlockAudio(); // first user gesture: allowed to start audio
   const err = $('#start-error');
   err.textContent = '';
   try {
@@ -325,6 +340,9 @@ $('#btn-start').onclick = async () => {
     err.textContent = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
   }
 };
+
+// Browsers may suspend audio again (background tab, iOS): any tap resumes it.
+document.addEventListener('pointerdown', () => unlockAudio(), { passive: true });
 
 // No text selection / long-press menu outside form fields (CSS covers most browsers; this covers the rest).
 const isField = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closest('input, textarea, select');

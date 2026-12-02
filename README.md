@@ -36,7 +36,15 @@ Implemented:
 - **Export** — collection CSV in Moxfield, Archidekt or ManaBox format, plus a for-sale CSV with asking
   prices and all three market prices.
 
-Not yet: animations, sounds, holo shimmer, offline PWA caching.
+- **Snapshot & sounds** — capture flash + shutter blades + shutter click; the card pops in, foils get an
+  animated holographic shimmer. Price sounds are synthesised with Web Audio (no audio files): TCGplayer USD
+  (foil price for foils), else Cardmarket EUR, used as-is: `< 1` coin clink, `1–10` cash register,
+  `> 10` jackpot (+ sparkles), no price → neutral blip, failed read → soft "nope". Edits replay the sound.
+  Volume, mute and a sound preview are in Settings. Respects *reduce motion*.
+- **Fly to inventory** — the card shrinks into the counter, which counts up together with the per-site totals.
+- Captures with no readable text (e.g. the stack was lifted) are logged but skip the review window.
+
+Not yet: offline PWA caching.
 
 ### Card Kingdom prices
 

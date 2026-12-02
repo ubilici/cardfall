@@ -6,6 +6,8 @@ import { finishFor } from '../recognize';
 import { cardBySetNumber, cardImage, pricesFor, type Finish, type ScryCard } from '../scryfall';
 import { cardSummary, type ScanEntry } from '../session';
 import { ckPrice } from '../prices';
+import { playFail, playForCard } from '../sound';
+import { sparkleBurst } from './fx';
 import { h } from './dom';
 
 export interface ReviewResult {
@@ -15,6 +17,8 @@ export interface ReviewResult {
   card?: ScryCard;
   finish: Finish;
   ck: number | null;
+  /** Where the card image was on screen, for the fly-to-inventory animation. */
+  fly?: { src: string; rect: DOMRect };
 }
 
 const fmt = (v: string | null, cur: '€' | '$') => (v ? (cur === '$' ? `$${v}` : `${v} €`) : '—');
@@ -32,6 +36,9 @@ export class ReviewView {
   /** Card Kingdom prices by "id|finish" (undefined key = not loaded yet). */
   private ckCache = new Map<string, number | null>();
   private ckPending = new Set<string>();
+  /** Pop-in animation only on the first render of a card, not on re-renders. */
+  private pop = false;
+  private lastSound = '';
   private timer = { start: 0, elapsed: 0, duration: 1500, running: false };
   private raf = 0;
 
@@ -58,6 +65,7 @@ export class ReviewView {
     this.card = rec.card;
     this.finish = rec.finish;
     this.editing = false;
+    this.lastSound = '';
     this.el.hidden = false;
     this.el.classList.remove('flash');
     void this.el.offsetWidth;
@@ -67,7 +75,10 @@ export class ReviewView {
       this.onInteract(true);
       this.stopTimer();
     } else {
+      this.pop = true;
       this.render();
+      if (rec.status === 'failed') playFail();
+      else this.playPrice();
       this.startTimer(rec.status === 'failed' ? Math.max(duration * 2, 3000) : duration);
     }
     return new Promise((r) => (this.resolve = r));
@@ -100,11 +111,13 @@ export class ReviewView {
     if (this.editing) this.onInteract(false);
     this.editing = false;
     this.el.classList.remove('editing');
+    const img = this.el.querySelector<HTMLImageElement>('.card-img:not(.missing) img');
+    const fly = !removed && this.card && img ? { src: img.src, rect: img.getBoundingClientRect() } : undefined;
     this.el.hidden = true;
     const r = this.resolve;
     this.resolve = null;
     const ck = this.card ? (this.ckCache.get(`${this.card.id}|${this.finish}`) ?? null) : null;
-    r?.({ entry: this.entry, removed, card: this.card, finish: this.finish, ck });
+    r?.({ entry: this.entry, removed, card: this.card, finish: this.finish, ck, fly });
   }
 
   // ---- rendering ------------------------------------------------------------------------
@@ -126,12 +139,14 @@ export class ReviewView {
     const c = this.card;
     const img = c ? cardImage(c, 'normal') : undefined;
     const prices = c ? pricesFor(c, this.finish) : null;
+    const popped = this.pop;
+    this.pop = false;
     this.body.replaceChildren(
       h(
         'div',
         { class: 'review-card' },
         img
-          ? h('div', { class: `card-img ${this.finish !== 'nonfoil' ? 'is-foil' : ''}` }, h('img', { src: img, alt: c!.name }))
+          ? h('div', { class: `card-img ${this.finish !== 'nonfoil' ? 'is-foil' : ''} ${popped ? 'pop' : ''}` }, h('img', { src: img, alt: c!.name }))
           : h('div', { class: 'card-img missing' }, h('img', { src: this.entry.thumb, alt: 'capture' }), h('div', { class: 'missing-label' }, 'Not recognised')),
         h(
           'div',
@@ -160,6 +175,21 @@ export class ReviewView {
         ),
       ),
     );
+  }
+
+  /** Price sound for the current card + finish; replays only when one of them changed. */
+  private playPrice() {
+    if (!this.card) return;
+    const key = `${this.card.id}|${this.finish}`;
+    if (key === this.lastSound) return;
+    this.lastSound = key;
+    const tier = playForCard(this.card, this.finish);
+    if (tier === 'jackpot') {
+      requestAnimationFrame(() => {
+        const img = this.el.querySelector('.card-img img');
+        if (img) sparkleBurst(img.getBoundingClientRect());
+      });
+    }
   }
 
   /** Card Kingdom price from the daily MTGJSON extract; loads lazily and re-renders when it arrives. */
@@ -244,9 +274,11 @@ export class ReviewView {
             return;
           }
           if (!card.finishes.includes(this.finish)) this.finish = finishFor(card, this.finish !== 'nonfoil');
+          const focused = document.activeElement === numIn ? '.num-in' : '.set-in';
           this.applyCard(card, true);
           this.render();
-          (this.el.querySelector(document.activeElement === numIn ? '.num-in' : '.set-in') as HTMLInputElement | null)?.focus();
+          this.playPrice();
+          (this.el.querySelector(focused) as HTMLInputElement | null)?.focus();
         } catch (e) {
           status.textContent = e instanceof Error ? e.message : String(e);
         }
@@ -270,6 +302,7 @@ export class ReviewView {
                 this.finish = f;
                 this.applyCard(this.card, true);
                 this.render();
+                this.playPrice();
               },
             },
             f === 'nonfoil' ? 'Non-foil' : f === 'foil' ? 'Foil' : 'Etched',
@@ -315,7 +348,9 @@ export class ReviewView {
                   this.applyCard(c, true);
                   this.entry.method = 'picked';
                   this.onInteract(false);
+                  this.pop = true;
                   this.render();
+                  this.playPrice();
                   this.startTimer(800);
                 },
               },

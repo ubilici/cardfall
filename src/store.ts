@@ -21,6 +21,9 @@ export interface Settings {
   defaultCondition: Condition;
   /** Off = every scan is non-foil (unless the printing only exists as foil). */
   detectFoil: boolean;
+  sound: boolean;
+  /** 0–1 */
+  volume: number;
 }
 
 const SETTINGS_KEY = 'cardfall.settings.v1';
@@ -34,6 +37,8 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultStatus: 'keep',
   defaultCondition: 'NM',
   detectFoil: true,
+  sound: true,
+  volume: 0.8,
 };
 
 export function loadSettings(): Settings {

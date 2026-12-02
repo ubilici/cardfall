@@ -236,12 +236,6 @@ select {
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
   z-index: 5;
 }
-#counter {
-  font-weight: 700;
-  font-size: 17px;
-  margin-right: auto;
-}
-
 #flash {
   position: absolute;
   inset: 0;
@@ -551,14 +545,57 @@ select {
   object-fit: cover;
   display: block;
 }
+/* Holographic foil: a drifting rainbow layer + a sweeping light band. */
+.card-img.is-foil::before,
 .card-img.is-foil::after {
-  /* placeholder until the animated holo shimmer is built */
   content: '';
   position: absolute;
   inset: 0;
-  background: var(--foil);
+  pointer-events: none;
+  border-radius: inherit;
+}
+.card-img.is-foil::before {
+  background: repeating-linear-gradient(115deg, #ff7eb3 0%, #ffd166 8%, #7afcff 16%, #b388ff 24%, #ff7eb3 32%);
+  background-size: 300% 300%;
   mix-blend-mode: color-dodge;
-  opacity: 0.25;
+  opacity: 0.38;
+  animation: holo 4s linear infinite;
+}
+.card-img.is-foil::after {
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.55) 48%, rgba(255, 255, 255, 0.1) 54%, transparent 65%);
+  background-size: 250% 100%;
+  mix-blend-mode: overlay;
+  animation: sheen 2.4s ease-in-out infinite;
+}
+@keyframes holo {
+  from {
+    background-position: 0% 0%;
+  }
+  to {
+    background-position: 100% 100%;
+  }
+}
+@keyframes sheen {
+  0% {
+    background-position: 130% 0;
+  }
+  60%,
+  100% {
+    background-position: -30% 0;
+  }
+}
+.card-img.pop {
+  animation: pop 0.45s cubic-bezier(0.2, 1.35, 0.4, 1);
+}
+@keyframes pop {
+  from {
+    transform: translateY(40px) scale(0.7) rotate(-7deg);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
 }
 .card-img.missing img {
   object-fit: contain;
@@ -820,13 +857,29 @@ pre.log {
 
 #counter {
   margin-right: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 12px;
+  background: rgba(22, 26, 34, 0.75);
+  text-align: left;
+}
+#c-count {
   font-weight: 700;
   font-size: 17px;
-  background: rgba(22, 26, 34, 0.75);
+  font-variant-numeric: tabular-nums;
 }
-#counter::after {
+#c-count::after {
   content: ' \203A';
   color: var(--muted);
+}
+.c-totals {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 button.plain {
   background: none;
@@ -1067,4 +1120,69 @@ button.wide {
 }
 .ask select {
   width: auto;
+}
+
+/* ---- snapshot / flight effects --------------------------------------------------------- */
+
+#shutter {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  overflow: hidden;
+}
+#shutter i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  background: #000;
+  transform: translateY(-101%);
+}
+#shutter i:last-child {
+  bottom: 0;
+  transform: translateY(101%);
+}
+#shutter.on i:first-child {
+  animation: blade-top 0.26s ease-in-out;
+}
+#shutter.on i:last-child {
+  animation: blade-bottom 0.26s ease-in-out;
+}
+@keyframes blade-top {
+  35%,
+  50% {
+    transform: translateY(0);
+  }
+}
+@keyframes blade-bottom {
+  35%,
+  50% {
+    transform: translateY(0);
+  }
+}
+.fly-card {
+  position: fixed;
+  z-index: 200;
+  border-radius: 4.5% / 3.3%;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.sparkle {
+  position: fixed;
+  z-index: 210;
+  pointer-events: none;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-img.pop,
+  .card-img.is-foil::before,
+  .card-img.is-foil::after,
+  #shutter.on i,
+  #flash.on,
+  .review.flash {
+    animation: none !important;
+  }
 }
