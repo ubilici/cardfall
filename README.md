@@ -1,19 +1,50 @@
+<div align="center">
+
+<img src="assets/icon-1024.png" width="96" alt="Cardfall icon">
+
 # Cardfall
 
-Mobile web app for scanning and inventorying Magic: The Gathering cards dropped through a **Card Slinger**
-(a ramp + phone holder: cards land in a fixed zone under the phone and stack up).
-Live: <https://ubilici.github.io/cardfall/> · Product spec: [SPEC.md](SPEC.md)
+**Scan and inventory Magic: The Gathering cards as they drop through a Card Slinger.**
 
-## Status
+[![Deploy](https://github.com/ubilici/cardfall/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/ubilici/cardfall/actions/workflows/deploy.yml)
+[![Version](https://img.shields.io/github/package-json/v/ubilici/cardfall?label=version&color=4cc9f0)](package.json)
+[![Live app](https://img.shields.io/badge/app-live-3ddc97?logo=githubpages&logoColor=white)](https://ubilici.github.io/cardfall/)
+[![PWA](https://img.shields.io/badge/PWA-offline%20ready-5A0FC8?logo=pwa&logoColor=white)](#-app)
 
-The v1 feature set from the spec is implemented. What is still open is tuning on real cards (read regions,
-foil threshold, quality thresholds), which needs debug exports from real Card Slinger sessions — see
-[docs/beklenenler.md](docs/beklenenler.md) for what is needed from the user. Roadmap items from spec §6 are
-not started except Card Kingdom buylist prices.
+[![TypeScript](https://img.shields.io/github/package-json/dependency-version/ubilici/cardfall/dev/typescript?label=TypeScript&logo=typescript&logoColor=white&color=3178C6)](https://www.typescriptlang.org/)
+[![Vite](https://img.shields.io/github/package-json/dependency-version/ubilici/cardfall/dev/vite?label=Vite&logo=vite&logoColor=white&color=646CFF)](https://vite.dev/)
+[![Tesseract.js](https://img.shields.io/github/package-json/dependency-version/ubilici/cardfall/tesseract.js?label=Tesseract.js&color=1f6feb)](https://tesseract.projectnaptha.com/)
+[![Vitest](https://img.shields.io/github/package-json/dependency-version/ubilici/cardfall/dev/vitest?label=Vitest&logo=vitest&logoColor=white&color=6E9F18)](https://vitest.dev/)
+[![Playwright](https://img.shields.io/github/package-json/dependency-version/ubilici/cardfall/dev/@playwright/test?label=Playwright&color=2EAD33)](https://playwright.dev/)
+[![Scryfall](https://img.shields.io/badge/data-Scryfall-8a5cf6)](https://scryfall.com/docs/api)
+[![MTGJSON](https://img.shields.io/badge/prices-MTGJSON-f59e0b)](https://mtgjson.com/)
 
-## Features
+[**Open the app**](https://ubilici.github.io/cardfall/) · [Spec](SPEC.md) · [Replay tool](https://ubilici.github.io/cardfall/replay.html) · [Plan](docs/plan.md)
 
-### Scanning
+<img src="docs/images/calibration.jpg" width="250" alt="Calibration with Auto corner detection">&nbsp;
+<img src="docs/images/review.jpg" width="250" alt="Review window with a foil card">&nbsp;
+<img src="docs/images/inventory.jpg" width="250" alt="Inventory">
+
+<sub>Calibration (Auto) · review window (foil, jackpot) · inventory — synthetic test cards</sub>
+
+</div>
+
+Cardfall is a mobile web app for the **Card Slinger** (a ramp + phone holder: cards land in a fixed zone under
+the phone and stack up). It watches the zone, captures each card as it lands, reads the set code and collector
+number with OCR, looks the card up on Scryfall and adds it to your inventory with Cardmarket, TCGplayer and
+Card Kingdom prices — with a shutter, a price sound and a little flight into the counter.
+
+## 📌 Status
+
+The v1 feature set from the spec is implemented and has had a first round of feedback from a real device
+(iPhone, Card Slinger). Still open: tuning on more real cards — read regions, the foil threshold, quality
+thresholds — which needs debug exports from real sessions (see
+[docs/needed-from-user.md](docs/needed-from-user.md)). Next up: two scanning modes, **Card Slinger** and
+**handheld**, chosen at startup, and the spec §6 roadmap (see [docs/plan.md](docs/plan.md)).
+
+## ✨ Features
+
+### 📷 Scanning
 
 - **Calibration** — press **Auto** (finds the card outline in the frame and picks the title side by reading
   the collector line both ways) or tap the card's four corners (TL → TR → BR → BL, title side = top).
@@ -29,7 +60,8 @@ not started except Card Kingdom buylist prices.
   logged but open no review window.
 - **Recognition** — rectified, contrast-normalised crop of the bottom-left collector line → Tesseract
   (self-hosted, no CDN) → tolerant parser (set code, collector number, rarity, language) → set code
-  corrected against Scryfall's set list → `GET /cards/{set}/{number}`.
+  corrected against Scryfall's set list (the set code is expected at the start of its line; garbled language
+  codes such as `BN` / `85` for `EN` are tolerated) → `GET /cards/{set}/{number}`.
   Fallback: title OCR → `/cards/named?fuzzy` → printing picker when several printings match.
 - **Foil** — read from the *shape* of the separator glyph (• disc = non-foil, ★ star = foil), because OCR
   usually drops it. Only a clear star counts as foil (a false foil inflates the value); detection can be
@@ -46,7 +78,7 @@ not started except Card Kingdom buylist prices.
 - **Scan log** (☰) — every capture with OCR text, crops, quality and the decision trail.
   **Export debug JSON** includes the setup (camera, resolution, settings, read regions) for remote tuning.
 
-### Inventory & prices
+### 📦 Inventory & prices
 
 - **Inventory** (tap the card counter) — one entry per printing × finish × condition; each copy has its own
   status (*Keep* / *For sale* / *In deck*) and an optional asking price in EUR or USD. The screen is kept
@@ -66,14 +98,14 @@ not started except Card Kingdom buylist prices.
   the browser for persistent storage and nudges when there is no backup from the last 7 days. Everything is
   stored only on the device (IndexedDB + `localStorage`).
 
-### App
+### 📱 App
 
 - Installable PWA; a service worker caches the app and the OCR engine so the installed app opens and reads
   cards offline (Scryfall lookups and prices still need the network). The page is network-first, so new
   deploys arrive on the next load.
 - Respects *reduce motion*; no text selection / long-press menus outside form fields.
 
-### Card Kingdom prices
+### 💵 Card Kingdom prices
 
 Card Kingdom is not in Scryfall. The Pages workflow runs daily (and on every deploy) and executes
 `scripts/fetch-ck-prices.mjs`: it downloads MTGJSON `AllPricesToday` and `csv/cardIdentifiers.csv`, maps
@@ -81,7 +113,7 @@ MTGJSON uuids to Scryfall ids and publishes 16 shards (`prices/ck/<first hex cha
 to the app, each row holding retail and buylist prices per finish. The app loads only the shard it needs.
 If the sync fails, the deploy still goes out and Card Kingdom shows `—`.
 
-## Development
+## 🛠️ Development
 
 ```bash
 npm install
@@ -97,7 +129,7 @@ camera and mock Scryfall, then run the real app: scanning and sounds, undo, empt
 name fallback and printing picker, manual and Auto calibration, inventory, backup/restore, CSV import,
 offline mode and Card Kingdom buylist. `@playwright/test` is pinned to 1.63.0.
 
-### CI & deploy
+### 🚦 CI & deploy
 
 - **CI** (`.github/workflows/ci.yml`) — unit + e2e tests on every branch push and pull request; when
   `scripts/fetch-ck-prices.mjs` changes, it is also run against live MTGJSON data.
@@ -105,7 +137,7 @@ offline mode and Card Kingdom buylist. `@playwright/test` is pinned to 1.63.0.
   and on demand: unit tests, build, e2e tests (**a red run blocks the deploy**), Card Kingdom sync, then
   GitHub Pages. Pages must be enabled once under *Settings → Pages → Source: GitHub Actions*.
 
-### Replay tool (tuning on real scans)
+### 🔁 Replay tool (tuning on real scans)
 
 `replay.html` (deployed at `…/cardfall/replay.html`) loads a debug export, re-runs OCR, parsing and foil
 detection on the stored crops and scores them against each scan's final card (your corrections count as the
@@ -117,7 +149,7 @@ npm run build
 npm run replay -- path/to/cardfall-scans.json
 ```
 
-### Code map
+### 🗺️ Code map
 
 | Path | What |
 |---|---|
@@ -133,16 +165,16 @@ npm run replay -- path/to/cardfall-scans.json
 | `scripts/fetch-ck-prices.mjs` | Card Kingdom extract from MTGJSON |
 | `public/sw.js` | Service worker |
 
-## Testing tips (Card Slinger)
+## 🧪 Testing tips (Card Slinger)
 
 1. Fix the phone in the holder, open the app, start the camera, put one card in the zone and press **Auto**
    in calibration (or tap the corners).
 2. Open *Details*: the blue crop must show the two collector lines (`0123 R` / `SET • EN`). Aim for
    *Read quality: Good*; if *Resolution* is yellow/red, try 4K in Settings or the zoom slider.
 3. Drop cards. Correct misreads in the review window; every scan is in ☰ — export the debug JSON and
-   check it with the replay tool (or send it over, see [docs/beklenenler.md](docs/beklenenler.md)).
+   check it with the replay tool (or send it over, see [docs/needed-from-user.md](docs/needed-from-user.md)).
 
-## Data sources
+## 📚 Data sources
 
 Card data and images: [Scryfall](https://scryfall.com) (API, rate-limited client-side). Card Kingdom prices:
 [MTGJSON](https://mtgjson.com). Prices are daily, near-mint, for information only.

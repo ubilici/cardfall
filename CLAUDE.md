@@ -1,9 +1,9 @@
 # Cardfall — notes for Claude
 
 - Product spec: `SPEC.md`. Feature overview and how to run/build/deploy: `README.md`.
-- The user writes in Turkish; answer in Turkish. App UI stays English.
-- **What we're waiting on from the user lives in `docs/beklenenler.md`.** When the user asks what is expected
-  from them (e.g. "benden ne bekliyorsun?"), answer item by item from that file: what, in which format, how to
+- The user writes in Turkish; answer in Turkish. App UI, code, docs and everything committed stay in English.
+- **What we're waiting on from the user lives in `docs/needed-from-user.md`.** When the user asks (usually in
+  Turkish) what is expected from them, answer item by item from that file: what, in which format, how to
   produce it. Keep it current: tick items the user delivered, add new asks, update the date.
 - **Agreed future work and design notes live in `docs/plan.md`** (e.g. the planned two modes: Card Slinger vs
   handheld scanning, chosen at startup). Read it before starting new work; add notes the user asks you to keep.

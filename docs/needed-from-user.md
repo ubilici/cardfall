@@ -1,68 +1,86 @@
-# Senden beklenenler
+# What we need from you
 
-Claude'un Cardfall'u ilerletmek için senden beklediği şeyler. Bitenleri `[x]` yap ya da Claude'a "şunu gönderdim" de; Claude bu listeyi güncel tutar.
-Hepsini sohbete **dosya eki** olarak gönderebilirsin. Repo public: bu dosyaya kişisel bilgi yazılmaz.
+Things Claude needs from the project owner to move Cardfall forward. Tick finished items or just say "sent X";
+Claude keeps this list up to date. Send everything as a **file attachment** in the chat.
+This repository is public: no personal data goes into this file.
 
-Son güncelleme: 2026-12-02
-
----
-
-## 1. Debug JSON'u — en önemlisi
-
-- [ ] **Ne:** Uygulamadaki ☰ (Scan log) → **Export debug JSON** dosyası (`cardfall-scans-<tarih>.json`).
-- **Format:** Uygulamanın indirdiği JSON, **hiç değiştirmeden**. Birkaç MB olabilir (kırpıntı görüntüleri içinde).
-- **Nasıl hazırlanır:**
-  1. Telefonu Card Slinger'a tak, kalibre et (⌖), kalite göstergesine bak.
-  2. **30–50 kart** tara. Mümkünse karışık olsun:
-     - en az **10 foil** ve **10 non-foil** (foil eşiği bununla ayarlanacak),
-     - birkaç **eski çerçeveli** kart (2015 öncesi, set kodu basılı olmayan),
-     - farklı setler; varsa **The List**, **promo**, **Secret Lair**, beyaz kenarlı kartlar.
-  3. Yanlış okunan her kartı inceleme ekranında **düzelt ve Done'a bas**. Düzeltmen "doğru cevap" olarak kullanılır.
-     Foil/non-foil'in doğru olduğundan emin ol; yanlışsa düzelt.
-  4. Boş zemin, el vb. hatalı çekimleri **silme**, onlar da veri.
-  5. ☰ → Export debug JSON.
-- **Neden:** Okuma bölgeleri, foil (★) eşiği, kalite göstergesi eşikleri ve boş alan algılaması sentetik kartlarla ayarlandı. Gerçek kartlarla ölçmek gerekiyor (`replay.html` aracıyla).
-- **Gizlilik:** İçinde sadece kart bölgesinin kırpıntıları, kart alanının küçük bir fotoğrafı, tarayıcı bilgisi, kamera adı/çözünürlüğü ve uygulama ayarları var. Konum, isim, hesap bilgisi yok. Kamera kadrajına el vb. girdiyse küçük fotoğrafta görünebilir.
-- Farklı çözünürlükleri denersen (1080p / 4K) her biri için **ayrı** export al; çözünürlük dosyanın içine otomatik yazılıyor.
-
-## 2. Kalibrasyon ekran görüntüsü
-
-- [ ] **Ne:** Kalibrasyon ekranında **Details açıkken** 1–2 ekran görüntüsü (mavi/pembe kutular, OCR kırpıntısı ve kalite değerleri görünür olsun).
-- **Format:** PNG veya JPG, telefonun normal ekran görüntüsü.
-- **Neden:** Okuma bölgelerinin gerçek kartta nereye düştüğünü ve ışık/odak durumunu görmek için.
-
-## 3. Otomatik köşe bulma (Auto) gerçek kartta
-
-- [ ] **Ne:** Kalibrasyonda **Auto**'ya bas. Köşeler kartın köşelerine oturdu mu, başlık tarafı doğru mu (değilse Flip 180° gerekti mi)?
-- **Format:** Kısa cevap ("oturdu" / "oturmadı"). Oturmadıysa **Auto'ya basmadan önceki** kalibrasyon ekranının ekran görüntüsü (kart, zemin ve ışık görünsün).
-- **Neden:** Algoritma sentetik kartlarla test edildi; gerçek zemin, ışık ve kart çeşitleri farklı olabilir.
-
-## 4. Gözlemler ve sorunlar
-
-- [ ] **Ne:** Testte dikkatini çeken her şey: hata, garip davranış, yavaşlık, kafa karıştıran ekran.
-- **Format:** Madde madde kısa metin. Her madde için: **ne yaptın → ne bekledin → ne oldu**. Varsa ekran görüntüsü veya kısa ekran kaydı.
-- Örnek: "Foil kart attım → foil bekledim → non-foil dedi (Llanowar Elves, DOM)".
-
-## 5. Ses ve animasyon geri bildirimi
-
-- [ ] **Ne:** Fiyat sesleri (Ayarlar → Sound → deneme düğmeleri), deklanşör, kartın sayaca uçuşu, foil parıltısı.
-- **Format:** Kısa metin: hangisi hoş, hangisi rahatsız, çok uzun/kısa/yüksek olan var mı.
-
-## 6. Archidekt (isteğe bağlı)
-
-- [ ] **Ne:** (a) Cardfall'dan Archidekt formatında dışa aktarıp Archidekt'e içe aktarmayı dene, sonucu söyle; ve/veya (b) Archidekt'ten aldığın bir koleksiyon CSV'si.
-- **Format:** (a) kısa metin, hata varsa ekran görüntüsü; (b) CSV dosyası, değiştirmeden.
-- **Neden:** Archidekt kolon adları doğrulanamadı.
-
-## 7. Kararların
-
-- [ ] **Filtreler:** Renk / set / nadirlik / fiyat aralığı filtreleri sade bir "Filtre" sayfası olarak geri gelsin mi? (Şu an kapalı, senin isteğinle.)
-- [ ] **Yol haritası önceliği** (spec §6): kur çevirici (TRY/EUR), fiyat geçmişi ve en çok değişenler, kondisyona göre fiyat çarpanı, kendi seslerin, takas listesi. Hangisi önce? (Card Kingdom alım fiyatları yapıldı.)
-- [ ] **Commit mesajlarındaki `Claude-Session:` satırı** kalsın mı? (Kimlik bilgisi değil, sadece sen açabilirsin; repo public olduğu için soruyorum.)
-- **Format:** Kısa cevap yeterli ("filtreler evet, önce kur çevirici, satır kalsın").
+Last updated: 2026-12-02
 
 ---
 
-### Senin yapman gerekmeyenler
+## 1. Debug export (most important)
 
-Debug JSON'u artık şunları kendisi içeriyor, ayrıca yazmana gerek yok: telefon/tarayıcı bilgisi, kamera adı, çözünürlük, zoom, el feneri durumu, ayarların, okuma bölgeleri, ekran boyutu ve uygulamanın ana ekrana ekli olup olmadığı.
+- [ ] **What:** Scan log (☰) → **Export debug JSON** (`cardfall-scans-<date>.json`).
+- **Format:** the JSON exactly as the app downloads it, **unmodified**. It can be a few MB (it contains crops).
+- **How:**
+  1. Put the phone in the Card Slinger, calibrate (⌖, Auto or tap the corners), check the quality indicator.
+  2. Scan **30–50 cards**, as mixed as possible:
+     - at least **10 foils** and **10 non-foils** (the foil threshold is tuned with these),
+     - a few **old-frame** cards (pre-2015, no set code printed),
+     - different sets; **The List**, **promo**, **Secret Lair** and white-bordered cards if you have them.
+  3. **Correct every misread** in the review window and press Done — your corrections are the ground truth.
+     Make sure foil / non-foil is right; fix it if not.
+  4. **Don't delete** bad captures (empty zone, a hand, …) — they are data too.
+  5. Scan log → Export debug JSON.
+- **Why:** read regions, the foil (★) threshold, quality thresholds and empty-zone detection were tuned on
+  synthetic cards; they need measuring on real ones (with the `replay.html` tool).
+- **Privacy:** it contains only crops of the card area, a small photo of the card zone, browser info, camera
+  name/resolution and app settings. No location, names or account data. Anything else in the camera view
+  (a hand, the table) can show up in the small photo.
+- If you try several resolutions (1080p / 4K), export **each separately**; the resolution is recorded inside.
+- **Received so far:** one export with 4 scans (iPhone, 1080p), 2026-12-02. It led to fixes for a too-tight read
+  region and set-code / language-code parsing. Still needed: a larger set **with foils**.
+
+## 2. Calibration screenshot
+
+- [ ] **What:** 1–2 screenshots of the calibration screen with **Details open** (blue/pink boxes, the OCR crop and
+  the quality values visible).
+- **Format:** PNG or JPG, a normal phone screenshot.
+- **Why:** to see where the read regions land on a real card and how light/focus look.
+
+## 3. Auto corner detection on real cards
+
+- [ ] **What:** press **Auto** in calibration. Did the corners land on the card corners, and was the title side
+  right (or did it need Flip 180°)?
+- **Format:** a short answer ("worked" / "didn't"). If it didn't: a screenshot of the calibration screen
+  **before** pressing Auto (card, background and lighting visible).
+- **Why:** the algorithm was tested on synthetic cards; real backgrounds, light and card types differ.
+
+## 4. Observations and problems
+
+- [ ] **What:** anything you notice while testing: bugs, odd behaviour, slowness, confusing screens.
+- **Format:** a short bullet list; for each item: **what you did → what you expected → what happened**. Add a
+  screenshot or short screen recording if you can.
+- Example: "Dropped a foil → expected foil → it said non-foil (Llanowar Elves, DOM)".
+
+## 5. Sound and animation feedback
+
+- [ ] **What:** price sounds (Settings → Sound → preview buttons), shutter, the card flying to the counter, the foil
+  shimmer.
+- **Format:** short text: what you like, what is annoying, anything too long/short/loud.
+
+## 6. Archidekt (optional)
+
+- [ ] **What:** (a) export from Cardfall in Archidekt format and import it into Archidekt, tell us the result;
+  and/or (b) a collection CSV exported from Archidekt.
+- **Format:** (a) short text, screenshot if there is an error; (b) the CSV file, unmodified.
+- **Why:** Archidekt's column names could not be verified.
+
+## 7. Decisions
+
+- [ ] **Filters:** should colour / set / rarity / price-range filters come back as a simple "Filter" page?
+  (Currently off, at your request.)
+- [ ] **Roadmap order** (spec §6): currency converter (TRY/EUR), price history and biggest movers,
+  condition-based price multipliers, custom sounds, trade list. Which first? (Card Kingdom buylist is done.)
+- [ ] **Two scanning modes** (Card Slinger vs handheld, see [plan.md](plan.md)): when to start, and should the
+  choice be remembered or asked at every launch?
+- [ ] **`Claude-Session:` line in commit messages:** keep it? (Not a credential — only you can open it; asking
+  because the repository is public.)
+- **Format:** a short answer is enough ("filters yes, currency converter first, keep the line").
+
+---
+
+### What you don't need to report
+
+The debug export already contains: phone/browser info, camera name, resolution, zoom, torch state, your
+settings, the read regions, the screen size and whether the app runs from the home screen.

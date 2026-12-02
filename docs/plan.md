@@ -1,36 +1,37 @@
-# Plan ve ileri notlar
+# Plan and notes for later
 
-Kullanıcıyla kararlaştırılan, henüz yapılmamış işler ve tasarım notları. Claude yeni bir işe başlamadan önce
-buraya bakar; biten maddeleri buradan çıkarır (README'ye özellik olarak geçer).
+Agreed work that is not done yet, and design notes. Claude checks this file before starting new work and removes
+items once they ship (they then appear as features in the README).
 
-Son güncelleme: 2026-12-02
+Last updated: 2026-12-02
 
-## Kararlaştırılan: iki tarama modu (ileride)
+## Agreed: two scanning modes (later)
 
-- Uygulama **iki ayrı mod** olacak: **Card Slinger** ve **elle tarama**.
-- Açılışta kullanıcı modu seçer; uygulama seçilen moda göre çalışır. (Seçim hatırlanmalı mı, sonradan
-  değiştirilebilmeli mi: tasarım sırasında kullanıcıya sorulacak.)
-- **Card Slinger modu** = bugünkü davranış: telefon sabit, tek seferlik kalibrasyon (köşeler / Auto), sabit okuma
-  bölgeleri, hareket algılamayla otomatik çekim, kartlar üst üste.
-- **Elle tarama modu** için düşünülecekler (tasarımda netleşecek):
-  - Telefon elde, kart her seferinde farklı yerde/açıda → kalibrasyon yok; kart her karede **otomatik bulunur**
-    (`src/cornerDetect.ts` bunun temeli olabilir), okuma bölgeleri her kare için kartın köşelerinden çıkar.
-  - Çekim tetikleyici: kart bulunup görüntü yeterince net ve sabit olunca otomatik, ya da deklanşör düğmesi.
-  - El titremesi / bulanıklık: netlik eşiği ve "sabit tut" geri bildirimi; yakın odak.
-  - Kadraj rehberi (kart çerçevesi) ve el feneri önerisi.
-  - Hareket algılamanın "zone değişti = yeni kart" mantığı elle taramada çalışmaz; yerine "yeni kart" = farklı
-    kart okundu ya da kart kadrajdan çıkıp yeniden girdi.
-- Ortak kalacaklar: tanıma (OCR → Scryfall), inceleme penceresi, sesler/animasyonlar, envanter, fiyatlar.
+- The app will have **two separate modes**: **Card Slinger** and **handheld scanning**.
+- The user picks the mode at startup and the app works accordingly. (Whether the choice is remembered and can
+  be changed later: ask the user during design.)
+- **Card Slinger mode** = today's behaviour: phone fixed, one-time calibration (corners / Auto), fixed read
+  regions, automatic capture by motion detection, cards stacking.
+- **Handheld mode** — to think through during design:
+  - The phone is in the hand and the card is somewhere else every time → no calibration; the card is **found
+    automatically in every frame** (`src/cornerDetect.ts` can be the basis) and the read regions follow from its
+    corners per frame.
+  - Capture trigger: automatic once a card is found and the picture is sharp and steady, or a shutter button.
+  - Hand shake / blur: a sharpness threshold and "hold still" feedback; close focus.
+  - A framing guide (card outline) and a torch suggestion.
+  - The motion detector's "zone changed = new card" rule does not apply; instead "new card" = a different card
+    was read, or the card left the frame and came back.
+- Shared by both: recognition (OCR → Scryfall), the review window, sounds/animations, inventory, prices.
 
-## Yol haritası (spec §6) — sıra kullanıcının kararını bekliyor
+## Roadmap (spec §6) — order waits for the user's decision
 
-- Kur çevirici (canlı kurla TRY / EUR)
-- Fiyat geçmişi ve "en çok değişenler"
-- Kondisyona göre fiyat çarpanları
-- Kendi seslerini yükleme
-- Takas listesi
-- (Yapıldı: Card Kingdom alım/buylist fiyatları)
+- Currency converter (live rate) to TRY / EUR
+- Price history and "biggest movers"
+- Condition-based price multipliers
+- Custom user sounds
+- Trade list
+- (Done: Card Kingdom buylist prices)
 
-## Kullanıcının ertelediği
+## Deferred by the user
 
-- Envanterde renk / set / nadirlik / fiyat aralığı filtreleri (altyapı `src/inventory.ts` → `matches()` içinde duruyor).
+- Inventory filters for colour / set / rarity / price range (the logic is still in `src/inventory.ts` → `matches()`).
