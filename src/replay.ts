@@ -1,6 +1,6 @@
 // Replay tool: re-runs collector OCR + parsing + foil detection on the crops stored in a debug
 // export and scores the result against the final card of each scan (after user corrections).
-// Used to tune thresholds on real Card Slinger footage. Results are also exposed on
+// Used to tune thresholds on real drop-stand footage. Results are also exposed on
 // window.__replay for the headless runner (scripts/replay.mjs).
 
 import './style.css';

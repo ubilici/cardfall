@@ -115,7 +115,7 @@ describe('glued OCR output', () => {
   });
 });
 
-describe('real Card Slinger OCR output', () => {
+describe('real drop-stand OCR output', () => {
   const KNOWN = new Set(['acr', 'tle', 'dom', 'woe', 'mom']);
   it('keeps the set code at the line start, not an artist look-alike ("tie" → TLE)', () => {
     // First line half cut off; "EN" read as "8".

@@ -5,8 +5,10 @@
 - **What we're waiting on from the user lives in `docs/needed-from-user.md`.** When the user asks (usually in
   Turkish) what is expected from them, answer item by item from that file: what, in which format, how to
   produce it. Keep it current: tick items the user delivered, add new asks, update the date.
-- **Agreed future work and design notes live in `docs/plan.md`** (e.g. the planned two modes: Card Slinger vs
-  handheld scanning, chosen at startup). Read it before starting new work; add notes the user asks you to keep.
+- **Agreed future work and design notes live in `docs/plan.md`** (e.g. the planned two modes: Stand vs Handheld
+  scanning, chosen at startup). Read it before starting new work; add notes the user asks you to keep.
+- **Naming:** never use third-party hardware product names in the app, docs, code or commits. The ramp + phone
+  holder the app is built for is a **drop stand**; the planned modes are **Stand mode** and **Handheld mode**.
 - The repository is **public**: never commit secrets, personal data (names, e-mails, locations) or
   environment paths. Scan the staged diff before every commit.
 - Workflow agreed with the user: commit finished work, push the working branch, then fast-forward `main`

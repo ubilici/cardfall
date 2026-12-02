@@ -7,10 +7,10 @@ Last updated: 2026-12-02
 
 ## Agreed: two scanning modes (later)
 
-- The app will have **two separate modes**: **Card Slinger** and **handheld scanning**.
+- The app will have **two separate modes**: **Stand mode** (phone fixed on a drop stand) and **Handheld mode**.
 - The user picks the mode at startup and the app works accordingly. (Whether the choice is remembered and can
   be changed later: ask the user during design.)
-- **Card Slinger mode** = today's behaviour: phone fixed, one-time calibration (corners / Auto), fixed read
+- **Stand mode** = today's behaviour: phone fixed, one-time calibration (corners / Auto), fixed read
   regions, automatic capture by motion detection, cards stacking.
 - **Handheld mode** — to think through during design:
   - The phone is in the hand and the card is somewhere else every time → no calibration; the card is **found

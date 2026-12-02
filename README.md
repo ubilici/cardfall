@@ -4,7 +4,7 @@
 
 # Cardfall
 
-**Scan and inventory Magic: The Gathering cards as they drop through a Card Slinger.**
+**Scan and inventory Magic: The Gathering cards as you drop them under your phone.**
 
 [![Deploy](https://github.com/ubilici/cardfall/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/ubilici/cardfall/actions/workflows/deploy.yml)
 [![Version](https://img.shields.io/github/package-json/v/ubilici/cardfall?label=version&color=4cc9f0)](package.json)
@@ -29,17 +29,17 @@
 
 </div>
 
-Cardfall is a mobile web app for the **Card Slinger** (a ramp + phone holder: cards land in a fixed zone under
-the phone and stack up). It watches the zone, captures each card as it lands, reads the set code and collector
+Cardfall is a mobile web app for a **drop stand** — a ramp with a phone holder above it: cards slide down, land in
+a fixed zone under the phone and stack up. It watches the zone, captures each card as it lands, reads the set code and collector
 number with OCR, looks the card up on Scryfall and adds it to your inventory with Cardmarket, TCGplayer and
 Card Kingdom prices — with a shutter, a price sound and a little flight into the counter.
 
 ## 📌 Status
 
 The v1 feature set from the spec is implemented and has had a first round of feedback from a real device
-(iPhone, Card Slinger). Still open: tuning on more real cards — read regions, the foil threshold, quality
+(iPhone on a drop stand). Still open: tuning on more real cards — read regions, the foil threshold, quality
 thresholds — which needs debug exports from real sessions (see
-[docs/needed-from-user.md](docs/needed-from-user.md)). Next up: two scanning modes, **Card Slinger** and
+[docs/needed-from-user.md](docs/needed-from-user.md)). Next up: two scanning modes, **stand** and
 **handheld**, chosen at startup, and the spec §6 roadmap (see [docs/plan.md](docs/plan.md)).
 
 ## ✨ Features
@@ -124,7 +124,7 @@ npm run test:e2e       # build + end-to-end tests (Playwright, e2e/)
 npm run build          # → dist/
 ```
 
-The end-to-end tests feed synthetic Card Slinger videos (rendered in `e2e/scene.ts`) into Chromium's fake
+The end-to-end tests feed synthetic drop-stand videos (rendered in `e2e/scene.ts`) into Chromium's fake
 camera and mock Scryfall, then run the real app: scanning and sounds, undo, empty zone, foil and jackpot,
 name fallback and printing picker, manual and Auto calibration, inventory, backup/restore, CSV import,
 offline mode and Card Kingdom buylist. `@playwright/test` is pinned to 1.63.0.
@@ -165,7 +165,7 @@ npm run replay -- path/to/cardfall-scans.json
 | `scripts/fetch-ck-prices.mjs` | Card Kingdom extract from MTGJSON |
 | `public/sw.js` | Service worker |
 
-## 🧪 Testing tips (Card Slinger)
+## 🧪 Testing tips (drop stand)
 
 1. Fix the phone in the holder, open the app, start the camera, put one card in the zone and press **Auto**
    in calibration (or tap the corners).

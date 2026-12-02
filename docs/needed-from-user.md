@@ -13,7 +13,7 @@ Last updated: 2026-12-02
 - [ ] **What:** Scan log (☰) → **Export debug JSON** (`cardfall-scans-<date>.json`).
 - **Format:** the JSON exactly as the app downloads it, **unmodified**. It can be a few MB (it contains crops).
 - **How:**
-  1. Put the phone in the Card Slinger, calibrate (⌖, Auto or tap the corners), check the quality indicator.
+  1. Put the phone in the drop stand, calibrate (⌖, Auto or tap the corners), check the quality indicator.
   2. Scan **30–50 cards**, as mixed as possible:
      - at least **10 foils** and **10 non-foils** (the foil threshold is tuned with these),
      - a few **old-frame** cards (pre-2015, no set code printed),
@@ -72,7 +72,7 @@ Last updated: 2026-12-02
   (Currently off, at your request.)
 - [ ] **Roadmap order** (spec §6): currency converter (TRY/EUR), price history and biggest movers,
   condition-based price multipliers, custom sounds, trade list. Which first? (Card Kingdom buylist is done.)
-- [ ] **Two scanning modes** (Card Slinger vs handheld, see [plan.md](plan.md)): when to start, and should the
+- [ ] **Two scanning modes** (stand vs handheld, see [plan.md](plan.md)): when to start, and should the
   choice be remembered or asked at every launch?
 - [ ] **`Claude-Session:` line in commit messages:** keep it? (Not a credential — only you can open it; asking
   because the repository is public.)

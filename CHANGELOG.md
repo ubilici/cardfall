@@ -4,6 +4,12 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history.
 
+## [0.5.3] — 2026-12-02
+
+### Changed
+- Generic naming: the ramp + phone holder is called a **drop stand** everywhere (app, docs, code); the planned
+  modes are **Stand** and **Handheld**. No third-party product names.
+
 ## [0.5.2] — 2026-12-02
 
 ### Added
@@ -16,7 +22,7 @@ Versions before 0.5.1 were assigned retroactively from the commit history.
   motion detection stopped. The video is resumed (or the camera reopened) and the motion loop has a watchdog.
 - Top and bottom bars are opaque; the camera picture sits between them instead of under a hazy gradient.
 - Calibration *Details* no longer opens by itself after Auto or the fourth corner; shorter hint text.
-- From the first real Card Slinger session: the collector read region has more room at the top (calibrations on
+- From the first real drop-stand session: the collector read region has more room at the top (calibrations on
   the old default migrate); the set code is found at the start of its line instead of from an artist-name
   look-alike; garbled language codes (`BN`, `85` for `EN`) are accepted; numbers after the set code are never the
   collector number; the foil separator is measured even when `EN` is misread; a stray digit on an empty zone is

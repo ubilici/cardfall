@@ -194,7 +194,7 @@ export interface Quality {
   overall: Level;
 }
 
-/** Thresholds are first guesses; tune them with real Card Slinger footage. */
+/** Thresholds are first guesses; tune them with real drop-stand footage. */
 export const QUALITY_THRESHOLDS = {
   sharpness: { good: 0.35, ok: 0.2 },
   contrast: { good: 110, ok: 60 },

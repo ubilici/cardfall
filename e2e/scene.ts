@@ -1,4 +1,4 @@
-// Synthetic Card Slinger camera feeds for the e2e tests: a mock card (modern frame with a
+// Synthetic drop-stand camera feeds for the e2e tests: a mock card (modern frame with a
 // collector line) on a table, rendered by Chromium and saved as MJPEG for Chromium's fake camera.
 // Portrait 720x1280 (or scaled), like a phone held above the scanning zone.
 

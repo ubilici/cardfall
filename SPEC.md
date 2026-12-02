@@ -1,7 +1,7 @@
 # Cardfall — Product Spec (v1)
 
 Cardfall is a mobile web app for rapidly scanning and inventorying Magic: The Gathering cards,
-designed to be used with a **Card Slinger** (a 3D-printed ramp + phone holder: cards are dropped
+designed to be used with a **drop stand** (a ramp + phone holder, e.g. 3D-printed: cards are dropped
 down the ramp, land flat in a fixed scanning zone and stack on top of each other; the phone sits
 in a holder above the zone).
 
@@ -14,7 +14,7 @@ in a holder above the zone).
 ## 1. Scan flow
 
 1. **One-time calibration**
-   - With the phone in the Card Slinger holder, the user marks the card's corners on the live camera view.
+   - With the phone in the drop stand's holder, the user marks the card's corners on the live camera view.
    - The app derives the region of interest (ROI) for the bottom-left collector info and the title line from the card corners.
    - Calibration is saved and reused. A "recalibrate" button is always available.
    - Show a **read-quality indicator** (sharpness/contrast/glare of the ROI) so the user can fix lighting.

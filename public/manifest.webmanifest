@@ -1,7 +1,7 @@
 {
   "name": "Cardfall",
   "short_name": "Cardfall",
-  "description": "Scan Magic: The Gathering cards with a Card Slinger.",
+  "description": "Scan Magic: The Gathering cards with your phone on a drop stand.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
