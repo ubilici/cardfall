@@ -3,6 +3,7 @@ import { Camera, FrameGrabber } from './camera';
 import { MotionDetector, type MotionState } from './motion';
 import { addCopy, allItems, formatMoney, loadInventory, onInventoryChange, removeCopy, totals } from './inventory';
 import { initOcr } from './ocr';
+import { requestPersistence } from './backup';
 import { refreshInventoryPrices } from './prices';
 import { configureSound, playShutter, unlockAudio } from './sound';
 import { CardGeometry, captureFrame, recognize, type Capture, type Recognition } from './recognize';
@@ -170,6 +171,7 @@ async function pumpReview() {
         ckPrice: res.ck,
       });
       updateEntry(entry.id, { ...res.entry, inventory: handle });
+      askPersistenceOnce();
       showUndo(entry.id);
       // Card shrinks into the counter; the numbers count up meanwhile.
       if (res.fly) void flyTo(res.fly.src, res.fly.rect, counterEl).then(() => bump(counterEl));
@@ -182,6 +184,13 @@ review.onInteract = (active) => {
   if (active) motion.pause();
   else if (!panelOpen) motion.resume();
 };
+
+/** First card in the inventory: ask the browser to keep our storage (no prompt in Chrome/Safari). */
+function askPersistenceOnce() {
+  if (localStorage.getItem('cardfall.persistAsked')) return;
+  localStorage.setItem('cardfall.persistAsked', '1');
+  void requestPersistence();
+}
 
 let undoTimer = 0;
 let undoId = '';

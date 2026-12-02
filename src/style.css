@@ -278,6 +278,7 @@ select {
 }
 
 .toast {
+  pointer-events: none;
   position: fixed;
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom) + 80px);
@@ -1185,4 +1186,14 @@ button.wide {
   .review.flash {
     animation: none !important;
   }
+}
+
+.backup-nudge {
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--ok);
+  font-size: 13px;
+  text-decoration: underline;
 }

@@ -1,7 +1,7 @@
 // Inventory: one item per (printing, finish, condition); each physical copy has its own status.
 // Stored in IndexedDB, mirrored in memory (collections of a few thousand items filter instantly).
 
-import { createStore, del, entries as idbEntries, set } from 'idb-keyval';
+import { clear, createStore, del, entries as idbEntries, set, setMany } from 'idb-keyval';
 import { cardColors, cardImage, type Finish, type ScryCard } from './scryfall';
 
 export type Condition = 'NM' | 'LP' | 'MP' | 'HP' | 'DMG';
@@ -205,6 +205,53 @@ export function updatePrices(scryfallId: string, prices: (finish: Finish) => Par
     if (item.scryfallId !== scryfallId) continue;
     save({ ...item, prices: { ...item.prices, ...prices(item.finish) }, pricesUpdatedAt: now });
   }
+}
+
+/** Is this a plausible inventory item (from a backup file)? */
+export function isInventoryItem(x: unknown): x is InventoryItem {
+  const i = x as InventoryItem;
+  return (
+    !!i &&
+    typeof i.key === 'string' &&
+    typeof i.scryfallId === 'string' &&
+    typeof i.name === 'string' &&
+    Array.isArray(i.copies) &&
+    i.copies.every((c) => c && typeof c.id === 'string' && STATUSES.includes(c.status)) &&
+    ['nonfoil', 'foil', 'etched'].includes(i.finish) &&
+    CONDITIONS.includes(i.condition)
+  );
+}
+
+/**
+ * Merges imported items into existing ones: same entry key → union of copies (by copy id,
+ * the existing copy wins); new entries are added as they are.
+ */
+export function mergeItems(existing: InventoryItem[], incoming: InventoryItem[]): InventoryItem[] {
+  const byKey = new Map(existing.map((i) => [i.key, { ...i, copies: [...i.copies] }]));
+  for (const inc of incoming) {
+    const cur = byKey.get(inc.key);
+    if (!cur) {
+      byKey.set(inc.key, { ...inc, copies: [...inc.copies] });
+      continue;
+    }
+    const ids = new Set(cur.copies.map((c) => c.id));
+    cur.copies.push(...inc.copies.filter((c) => !ids.has(c.id)));
+    if (!cur.pricesUpdatedAt || (inc.pricesUpdatedAt && inc.pricesUpdatedAt > cur.pricesUpdatedAt)) {
+      cur.prices = inc.prices;
+      cur.pricesUpdatedAt = inc.pricesUpdatedAt;
+    }
+  }
+  return [...byKey.values()].filter((i) => i.copies.length);
+}
+
+/** Replaces (or merges into) the whole inventory. Returns the resulting number of copies. */
+export async function importItems(incoming: InventoryItem[], mode: 'merge' | 'replace'): Promise<number> {
+  const next = mode === 'replace' ? incoming.filter((i) => i.copies.length) : mergeItems(allItems(), incoming);
+  await clear(store);
+  await setMany(next.map((i) => [i.key, i] as [string, InventoryItem]), store);
+  items = new Map(next.map((i) => [i.key, i]));
+  emit();
+  return next.reduce((n, i) => n + i.copies.length, 0);
 }
 
 export function notifyChanged() {

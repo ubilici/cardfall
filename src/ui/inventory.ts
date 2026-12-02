@@ -24,6 +24,7 @@ import {
   type InventoryItem,
   type Site,
 } from '../inventory';
+import { backupBlob, lastBackupAt, parseBackup, persistState, requestPersistence, restoreBackup } from '../backup';
 import { refreshInventoryPrices } from '../prices';
 import type { Finish } from '../scryfall';
 import { download, h, toast } from './dom';
@@ -118,6 +119,7 @@ export class InventoryView {
     this.summary.replaceChildren(
       h('div', { class: 'inv-count' }, `${cards}`, h('span', {}, cards === 1 ? ' card' : ' cards')),
       h('div', { class: 'inv-values' }, ...t.map((s) => h('div', {}, h('b', {}, formatMoney(pick(s), s.currency)), h('span', {}, SITE_NAME[s.site])))),
+      ...this.backupReminder(),
     );
 
     const all = allItems();
@@ -172,6 +174,46 @@ export class InventoryView {
     );
   }
 
+  /** Nudge when there is data but no recent backup (the inventory lives only on this device). */
+  private backupReminder(): HTMLElement[] {
+    if (!allItems().length) return [];
+    const last = lastBackupAt();
+    const days = last ? Math.floor((Date.now() - last.getTime()) / 86400000) : Infinity;
+    if (days < 7) return [];
+    return [h(
+      'button',
+      { class: 'backup-nudge', onclick: () => this.downloadBackup() },
+      last ? `Last backup ${days} days ago — back up now` : 'Not backed up yet — back up now',
+    )];
+  }
+
+  private downloadBackup() {
+    download(backupBlob(), `cardfall-backup-${new Date().toISOString().slice(0, 10)}.json`);
+    void requestPersistence();
+    this.render();
+  }
+
+  private restoreFromFile() {
+    const input = h('input', { type: 'file', accept: 'application/json,.json' });
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        const backup = parseBackup(JSON.parse(await file.text()));
+        const n = backup.inventory.reduce((s, i) => s + i.copies.length, 0);
+        const have = allItems().length > 0;
+        const replace = have && confirm(`Backup from ${backup.exportedAt.slice(0, 10)} with ${n} cards.\n\nOK = replace the current inventory\nCancel = merge into it`);
+        const res = await restoreBackup(backup, replace ? 'replace' : 'merge');
+        this.closeOverlay();
+        toast(`Restored — ${res.copies} cards in inventory`);
+        if (res.calibrationRestored || res.settingsRestored) setTimeout(() => location.reload(), 1500);
+      } catch (e) {
+        toast(`Restore failed: ${e instanceof Error ? e.message : e}`, 4000);
+      }
+    };
+    input.click();
+  }
+
   // ---- overlays ---------------------------------------------------------------------------
 
   private closeOverlay() {
@@ -183,6 +225,7 @@ export class InventoryView {
   private openMenu() {
     const stamp = new Date().toISOString().slice(0, 10);
     const csv = (text: string, name: string) => download(new Blob([text], { type: 'text/csv' }), name);
+    const storage = h('div', { class: 'muted small' });
     this.overlay.hidden = false;
     this.overlay.replaceChildren(
       h(
@@ -209,9 +252,23 @@ export class InventoryView {
           },
           'Refresh prices now',
         ),
+        h('div', { class: 'menu-label' }, 'Backup'),
+        h(
+          'div',
+          { class: 'row' },
+          h('button', { onclick: () => (this.downloadBackup(), this.closeOverlay()) }, 'Download backup'),
+          h('button', { onclick: () => this.restoreFromFile() }, 'Restore…'),
+        ),
+        storage,
         h('button', { class: 'wide plain', onclick: () => this.closeOverlay() }, 'Cancel'),
       ),
     );
+    void persistState().then((st) => {
+      const last = lastBackupAt();
+      storage.textContent =
+        (st === 'persistent' ? 'Storage: persistent ✓' : st === 'best-effort' ? 'Storage: the browser may clear it — keep backups' : 'Storage: unknown') +
+        ` · Last backup: ${last ? last.toISOString().slice(0, 10) : 'never'}`;
+    });
   }
 
   private openCard(key: string) {

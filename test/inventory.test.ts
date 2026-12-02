@@ -78,3 +78,23 @@ describe('csv', () => {
     expect(lines[1]).toContain('2.00,EUR,0.10,0.25,,sid');
   });
 });
+
+import { isInventoryItem, mergeItems } from '../src/inventory';
+
+describe('backup merge', () => {
+  it('unions copies by id and adds new entries', () => {
+    const a = item({ key: 'a', copies: copies('keep', 'sale') });
+    const incomingA = item({ key: 'a', copies: [...copies('keep', 'sale'), { id: 'x', status: 'deck', addedAt: 'x' }] });
+    const b = item({ key: 'b', name: 'Sol Ring', copies: copies('keep') });
+    const out = mergeItems([a], [incomingA, b]);
+    expect(out.find((i) => i.key === 'a')!.copies.map((c) => c.id)).toEqual(['0', '1', 'x']);
+    expect(out.find((i) => i.key === 'b')!.copies).toHaveLength(1);
+    // inputs untouched
+    expect(a.copies).toHaveLength(2);
+  });
+  it('validates items', () => {
+    expect(isInventoryItem(item({ copies: copies('keep') }))).toBe(true);
+    expect(isInventoryItem({ key: 'k' })).toBe(false);
+    expect(isInventoryItem(item({ copies: [{ id: '1', status: 'lost' as never, addedAt: 'x' }] }))).toBe(false);
+  });
+});
