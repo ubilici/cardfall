@@ -26,7 +26,7 @@ import {
 } from '../inventory';
 import { backupBlob, lastBackupAt, parseBackup, persistState, requestPersistence, restoreBackup } from '../backup';
 import { rowsFromCsv, runImport, type ImportResult } from '../importer';
-import { refreshInventoryPrices } from '../prices';
+import { ckMeta, refreshInventoryPrices } from '../prices';
 import type { Finish } from '../scryfall';
 import { download, h, toast } from './dom';
 
@@ -47,6 +47,8 @@ export class InventoryView {
   private shown = PAGE;
   private openKey: string | null = null;
   private queued = false;
+  /** Shown when the Card Kingdom extract is missing or stale (the daily sync failed). */
+  private ckNote = '';
 
   constructor(onClose: () => void) {
     const search = h('input', {
@@ -82,6 +84,14 @@ export class InventoryView {
   show() {
     this.el.hidden = false;
     this.render();
+    void ckMeta().then((m) => {
+      const days = m ? Math.floor((Date.now() - Date.parse(m.date)) / 86400000) : Infinity;
+      const note = !m ? 'Card Kingdom prices are unavailable right now.' : days > 2 ? `Card Kingdom prices are from ${m.date} (${days} days old).` : '';
+      if (note !== this.ckNote) {
+        this.ckNote = note;
+        this.render();
+      }
+    });
   }
 
   hide() {
@@ -122,6 +132,7 @@ export class InventoryView {
       h('div', { class: 'inv-count' }, `${cards}`, h('span', {}, cards === 1 ? ' card' : ' cards')),
       h('div', { class: 'inv-values' }, ...t.map((s) => h('div', {}, h('b', {}, formatMoney(pick(s), s.currency)), h('span', {}, SITE_NAME[s.site])))),
       ...(all.length ? [h('button', { class: 'top-link', onclick: () => this.openTop('tcgplayer') }, 'Top 10 ›')] : []),
+      ...(this.ckNote ? [h('div', { class: 'ck-note' }, this.ckNote)] : []),
       ...this.backupReminder(),
     );
 

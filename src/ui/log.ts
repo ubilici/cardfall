@@ -1,5 +1,6 @@
 import { allEntries, clearSession, exportJson, onSessionChange, removeEntry, stats, type ScanEntry } from '../session';
-import { download, h } from './dom';
+import { findCopy, removeCopy } from '../inventory';
+import { download, h, toast } from './dom';
 
 export class LogView {
   readonly el: HTMLElement;
@@ -99,7 +100,21 @@ export class LogView {
           { class: 'log' },
           `quality: focus ${e.quality.sharpness} · contrast ${e.quality.contrast} · glare ${(e.quality.glare * 100).toFixed(1)}% · ${e.quality.pxPerMm} px/mm\n` + e.log.join('\n'),
         ),
-        h('button', { class: 'danger small', onclick: () => removeEntry(e.id) }, 'Remove'),
+        h(
+          'button',
+          {
+            class: 'danger small',
+            onclick: () => {
+              // Undo the whole scan: the log entry and the inventory copy it created.
+              const holder = e.inventory ? findCopy(e.inventory.copyId) : undefined;
+              const inInventory = !!holder;
+              if (holder) removeCopy(holder.key, e.inventory!.copyId);
+              removeEntry(e.id);
+              toast(inInventory ? 'Scan undone — card removed from inventory' : 'Scan removed from the log');
+            },
+          },
+          e.inventory ? 'Undo scan (remove from inventory)' : 'Remove from log',
+        ),
       ),
     );
   }

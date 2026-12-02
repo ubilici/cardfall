@@ -1,7 +1,7 @@
 import './style.css';
 import { Camera, FrameGrabber } from './camera';
 import { MotionDetector, type MotionState } from './motion';
-import { addCopy, allItems, formatMoney, loadInventory, onInventoryChange, removeCopy, totals } from './inventory';
+import { addCopy, allItems, findCopy, formatMoney, loadInventory, onInventoryChange, removeCopy, totals } from './inventory';
 import { initOcr } from './ocr';
 import { requestPersistence } from './backup';
 import { refreshInventoryPrices } from './prices';
@@ -202,7 +202,8 @@ function showUndo(id: string) {
 }
 undoBtn.onclick = () => {
   const e = allEntries().find((x) => x.id === undoId);
-  if (e?.inventory) removeCopy(e.inventory.key, e.inventory.copyId);
+  const holder = e?.inventory ? findCopy(e.inventory.copyId) : undefined;
+  if (holder) removeCopy(holder.key, e!.inventory!.copyId);
   if (undoId) removeEntry(undoId);
   undoBtn.hidden = true;
   toast('Last card removed');

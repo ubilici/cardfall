@@ -96,6 +96,12 @@ export function allItems(): InventoryItem[] {
   return [...items.values()];
 }
 
+/** Finds the entry holding a copy (keys change when condition/finish are edited; copy ids don't). */
+export function findCopy(copyId: string): InventoryItem | undefined {
+  for (const i of items.values()) if (i.copies.some((c) => c.id === copyId)) return i;
+  return undefined;
+}
+
 export function getItem(key: string) {
   return items.get(key);
 }
