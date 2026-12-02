@@ -5,9 +5,11 @@ import type { Camera } from '../camera';
 import { FrameGrabber } from '../camera';
 import { isConvexQuad, type CardRect, type Point } from '../geometry';
 import { drawGray, normalizeForOcr, type Quality } from '../imageproc';
-import { CardGeometry } from '../recognize';
+import { detectCard, flipQuad } from '../cornerDetect';
+import { CardGeometry, prepareCollector, readCollectorPass } from '../recognize';
+import { knownSetCodes } from '../scryfall';
 import { DEFAULT_COLLECTOR_ROI, DEFAULT_TITLE_ROI, type Calibration } from '../store';
-import { clear, h } from './dom';
+import { clear, h, toast } from './dom';
 import { fitCanvas, strokePoly, VideoMapper } from './overlay';
 import { qualityView } from './quality';
 
@@ -26,6 +28,9 @@ export class CalibrationView {
   private panel: HTMLElement;
   private miniQuality: HTMLElement;
   private detailsBtn: HTMLButtonElement;
+  private autoBtn: HTMLButtonElement;
+  private flipBtn: HTMLButtonElement;
+  private detecting = false;
   private expanded = false;
   private zoomRow: HTMLElement;
   private mapper: VideoMapper;
@@ -51,11 +56,13 @@ export class CalibrationView {
     this.loupe = h('canvas', { class: 'loupe', width: 260, height: 260 });
     this.hint = h('div', { class: 'calib-hint' });
     this.qualityBox = h('div', { class: 'quality-detail' });
-    this.saveBtn = h('button', { class: 'primary', onclick: () => this.save() }, 'Save');
+    this.saveBtn = h('button', { class: 'primary save-btn', onclick: () => this.save() }, 'Save');
     this.zoomRow = h('div', { class: 'row' });
 
     this.miniQuality = h('span', { class: 'mini-q' });
     this.detailsBtn = h('button', { class: 'small', onclick: () => this.setExpanded(!this.expanded) }, 'Details ▴');
+    this.autoBtn = h('button', { class: 'small primary', onclick: () => void this.autoDetect() }, 'Auto');
+    this.flipBtn = h('button', { onclick: () => this.flip(), title: 'Title at the other end' }, 'Flip 180°');
     const details = h(
       'div',
       { class: 'calib-details' },
@@ -77,13 +84,14 @@ export class CalibrationView {
     this.panel = h(
       'div',
       { class: 'sheet calib-sheet collapsed' },
-      h('div', { class: 'calib-bar' }, this.hint, this.detailsBtn),
+      h('div', { class: 'calib-bar' }, this.hint, this.autoBtn, this.detailsBtn),
       details,
       h(
         'div',
         { class: 'row buttons' },
         this.miniQuality,
         h('button', { onclick: () => this.reset() }, 'Reset'),
+        this.flipBtn,
         h('button', { onclick: () => this.close(true) }, 'Cancel'),
         this.saveBtn,
       ),
@@ -254,14 +262,18 @@ export class CalibrationView {
   // ---- rendering ----------------------------------------------------------------------
 
   private geometry(): CardGeometry | null {
-    if (this.corners.length !== 4 || !isConvexQuad(this.corners)) return null;
+    return this.geometryFor(this.corners);
+  }
+
+  private geometryFor(corners: Point[]): CardGeometry | null {
+    if (corners.length !== 4 || !isConvexQuad(corners)) return null;
     const vw = this.camera.width,
       vh = this.camera.height;
     try {
       return new CardGeometry(
         {
           version: 1,
-          corners: this.corners.map((p) => ({ x: p.x / vw, y: p.y / vh })) as Calibration['corners'],
+          corners: corners.map((p) => ({ x: p.x / vw, y: p.y / vh })) as Calibration['corners'],
           videoW: vw,
           videoH: vh,
           collectorRoi: this.collectorRoi,
@@ -273,6 +285,66 @@ export class CalibrationView {
       );
     } catch {
       return null;
+    }
+  }
+
+  /** Title at the other end: same outline, corners turned by two positions. */
+  private flip() {
+    if (this.corners.length === 4) this.corners = flipQuad(this.corners);
+  }
+
+  /**
+   * Auto: finds the card outline in the current frame, then picks which end is the title by
+   * reading the collector line both ways (the orientation where OCR finds set/number wins).
+   */
+  private async autoDetect() {
+    if (this.detecting || !this.camera.width) return;
+    this.detecting = true;
+    this.autoBtn.disabled = true;
+    this.autoBtn.textContent = 'Finding…';
+    try {
+      const frame = this.grabber.grab(this.camera.video);
+      const vw = frame.width,
+        vh = frame.height;
+      const scale = Math.min(1, 480 / Math.max(vw, vh));
+      const small = document.createElement('canvas');
+      small.width = Math.round(vw * scale);
+      small.height = Math.round(vh * scale);
+      const sctx = small.getContext('2d', { willReadFrequently: true })!;
+      sctx.drawImage(frame, 0, 0, small.width, small.height);
+      const rgba = sctx.getImageData(0, 0, small.width, small.height).data;
+      const gray = new Uint8ClampedArray(small.width * small.height);
+      for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
+      const found = detectCard({ w: small.width, h: small.height, data: gray });
+      if (!found) {
+        toast('No card found — place one card in the zone, or tap the corners yourself.', 3500);
+        return;
+      }
+      const quad = found.quad.map((p) => ({ x: p.x / scale, y: p.y / scale }));
+      this.autoBtn.textContent = 'Checking…';
+      const [up, down] = await Promise.all([this.orientationScore(quad), this.orientationScore(flipQuad(quad))]);
+      this.corners = down > up ? flipQuad(quad) : quad;
+      toast(down === up ? 'Card found — check that the title is at the top (Flip 180° if not).' : 'Card found. Drag a corner to fine-tune.', 3000);
+      setTimeout(() => this.setExpanded(true), 300);
+    } finally {
+      this.detecting = false;
+      this.autoBtn.disabled = false;
+      this.autoBtn.textContent = 'Auto';
+    }
+  }
+
+  /** How readable the collector line is with this orientation (set + number found ≫ confidence). */
+  private async orientationScore(corners: Point[]): Promise<number> {
+    const geom = this.geometryFor(corners);
+    if (!geom) return -1;
+    try {
+      const b = geom.roiBox(this.collectorRoi);
+      const imgs = prepareCollector(geom.warpForOcr(this.grabber.region(b.x, b.y, b.w, b.h), this.collectorRoi));
+      const r = await readCollectorPass('binary', imgs.binCanvas, imgs, await knownSetCodes());
+      const p = r.parsed;
+      return (p.setCandidates.length ? 2 : 0) + (p.numberCandidates.length ? 2 : 0) + (p.lang ? 1 : 0) + r.ocr.confidence / 200;
+    } catch {
+      return 0;
     }
   }
 
@@ -326,11 +398,14 @@ export class CalibrationView {
 
     this.hint.textContent =
       n < 4
-        ? `Tap the card's ${LABELS[n].toLowerCase()} corner (${n + 1}/4). Top = title side.`
+        ? n === 0
+          ? 'Press Auto to find the card, or tap its top-left corner (title side = top).'
+          : `Tap the card's ${LABELS[n].toLowerCase()} corner (${n + 1}/4). Top = title side.`
         : geom
           ? 'Drag points to fine-tune (half speed). Blue box = set code & number, pink = title.'
           : 'Corners must form a convex card shape in order TL → TR → BR → BL. Reset and try again.';
     this.saveBtn.disabled = !geom;
+    this.flipBtn.hidden = n !== 4;
 
     // Magnifier while dragging
     if (this.drag) {

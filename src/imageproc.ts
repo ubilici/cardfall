@@ -144,7 +144,7 @@ export function drawGray(c: HTMLCanvasElement, g: GrayImage) {
   ctx.putImageData(img, 0, 0);
 }
 
-function boxBlur(g: GrayImage, r: number): GrayImage {
+export function boxBlur(g: GrayImage, r: number): GrayImage {
   const { w, h } = g;
   const tmp = new Float32Array(w * h);
   const out = newGray(w, h);

@@ -7,8 +7,9 @@ See [SPEC.md](SPEC.md) for the full product spec.
 
 Implemented:
 
-- **Calibration** — tap the card's 4 corners on the live camera (TL → TR → BR → BL, title side = top),
-  fine-tune by dragging (half-speed + magnifier). Read regions (collector info, title) are derived from
+- **Calibration** — press **Auto** (finds the card outline in the frame and picks the title side by reading
+  the collector line both ways) or tap the card's 4 corners (TL → TR → BR → BL, title side = top);
+  fine-tune by dragging (half-speed + magnifier), **Flip 180°** if the title ends up at the bottom. Read regions (collector info, title) are derived from
   the corners with a perspective transform and can be adjusted under *Details → Adjust read regions*.
   Saved in `localStorage`; ⌖ button recalibrates.
 - **Read-quality indicator** — focus (edge sharpness), contrast, glare and resolution (camera px per mm on

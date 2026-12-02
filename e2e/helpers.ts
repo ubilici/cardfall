@@ -15,7 +15,8 @@ export function fakeCamera(feed: string) {
   };
 }
 
-export const corners = () => JSON.parse(readFileSync(join(CACHE, 'corners.json'), 'utf8')) as { x: number; y: number }[];
+/** True card corners (TL, TR, BR, BL in card terms) as fractions of the frame. */
+export const corners = (tag = '') => JSON.parse(readFileSync(join(CACHE, `corners${tag}.json`), 'utf8')) as { x: number; y: number }[];
 
 export const ELVES_ID = 'd0d0d0d0-0000-4000-8000-000000000168';
 

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 export const CACHE = join(dirname(fileURLToPath(import.meta.url)), '.cache');
 /** Bump when the scenes change so cached feeds are rebuilt. */
-const SCENE_VERSION = 2;
+const SCENE_VERSION = 3;
 const W = 720;
 const H = 1280;
 
@@ -22,6 +22,8 @@ export interface SceneOptions {
   scale?: number;
   /** Frames the card lies still before the feed loops (≈30 fps). The loop = a new card drop. */
   stillFrames?: number;
+  /** Card upside down (title towards the bottom of the picture). */
+  upsideDown?: boolean;
 }
 
 function html(cardY: number, show: boolean, o: SceneOptions) {
@@ -31,7 +33,7 @@ function html(cardY: number, show: boolean, o: SceneOptions) {
   return `
 <style>
  body{margin:0;width:${W}px;height:${H}px;background:radial-gradient(circle at 40% 30%,#6b5a45,#3a2f24);overflow:hidden;font-family:'DejaVu Sans',sans-serif}
- .wrap{position:absolute;left:110px;top:${cardY}px;width:504px;height:704px;transform:perspective(1400px) rotateX(8deg) rotateZ(-3deg);display:${show ? 'block' : 'none'}}
+ .wrap{position:absolute;left:110px;top:${cardY}px;width:504px;height:704px;transform:perspective(1400px) rotateX(8deg) rotateZ(${o.upsideDown ? 177 : -3}deg);display:${show ? 'block' : 'none'}}
  .card{position:absolute;inset:0;background:#111;border-radius:22px}
  .frame{position:absolute;left:22px;right:22px;top:22px;bottom:50px;background:#2e6b3a;border-radius:8px}
  .title{position:absolute;left:30px;right:30px;top:32px;height:40px;background:#e9e2cf;border-radius:6px;font:600 25px 'DejaVu Serif',serif;line-height:40px;padding-left:12px;color:#111}
@@ -54,6 +56,7 @@ export const FEEDS: Record<string, SceneOptions> = {
   'dot-720.mjpeg': { sep: '•', stillFrames: 240 },
   'star-1080.mjpeg': { sep: '★', scale: 1.5 },
   'old-720.mjpeg': { noCollector: true },
+  'upside-down-720.mjpeg': { upsideDown: true, stillFrames: 30 },
 };
 
 /** Renders all feeds (empty table → card slides in → card lies still) + a still frame + the card corners. */
@@ -75,9 +78,10 @@ export async function buildScenes() {
       const still = await shot(170, true);
       for (let i = 0; i < (o.stillFrames ?? 45); i++) frames.push(still);
       writeFileSync(join(CACHE, file), Buffer.concat(frames));
-      if (file === 'dot-720.mjpeg') {
-        // A feed that is only the card lying still (calibration tests).
-        writeFileSync(join(CACHE, 'still-720.mjpeg'), still);
+      if (file === 'dot-720.mjpeg' || file === 'upside-down-720.mjpeg') {
+        // A feed that is only the card lying still (calibration tests) + its true corners.
+        const tag = file === 'dot-720.mjpeg' ? '' : '-upside-down';
+        writeFileSync(join(CACHE, `still${tag}-720.mjpeg`), still);
         await page.setContent(html(170, true, o));
         const corners = await page.evaluate(() =>
           ['tl', 'tr', 'br', 'bl'].map((id) => {
@@ -85,7 +89,7 @@ export async function buildScenes() {
             return { x: r.left / 720, y: r.top / 1280 };
           }),
         );
-        writeFileSync(join(CACHE, 'corners.json'), JSON.stringify(corners));
+        writeFileSync(join(CACHE, `corners${tag}.json`), JSON.stringify(corners));
       }
       await page.close();
     }

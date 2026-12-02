@@ -31,24 +31,30 @@ Son güncelleme: 2026-12-02
 - **Format:** PNG veya JPG, telefonun normal ekran görüntüsü.
 - **Neden:** Okuma bölgelerinin gerçek kartta nereye düştüğünü ve ışık/odak durumunu görmek için.
 
-## 3. Gözlemler ve sorunlar
+## 3. Otomatik köşe bulma (Auto) gerçek kartta
+
+- [ ] **Ne:** Kalibrasyonda **Auto**'ya bas. Köşeler kartın köşelerine oturdu mu, başlık tarafı doğru mu (değilse Flip 180° gerekti mi)?
+- **Format:** Kısa cevap ("oturdu" / "oturmadı"). Oturmadıysa **Auto'ya basmadan önceki** kalibrasyon ekranının ekran görüntüsü (kart, zemin ve ışık görünsün).
+- **Neden:** Algoritma sentetik kartlarla test edildi; gerçek zemin, ışık ve kart çeşitleri farklı olabilir.
+
+## 4. Gözlemler ve sorunlar
 
 - [ ] **Ne:** Testte dikkatini çeken her şey: hata, garip davranış, yavaşlık, kafa karıştıran ekran.
 - **Format:** Madde madde kısa metin. Her madde için: **ne yaptın → ne bekledin → ne oldu**. Varsa ekran görüntüsü veya kısa ekran kaydı.
 - Örnek: "Foil kart attım → foil bekledim → non-foil dedi (Llanowar Elves, DOM)".
 
-## 4. Ses ve animasyon geri bildirimi
+## 5. Ses ve animasyon geri bildirimi
 
 - [ ] **Ne:** Fiyat sesleri (Ayarlar → Sound → deneme düğmeleri), deklanşör, kartın sayaca uçuşu, foil parıltısı.
 - **Format:** Kısa metin: hangisi hoş, hangisi rahatsız, çok uzun/kısa/yüksek olan var mı.
 
-## 5. Archidekt (isteğe bağlı)
+## 6. Archidekt (isteğe bağlı)
 
 - [ ] **Ne:** (a) Cardfall'dan Archidekt formatında dışa aktarıp Archidekt'e içe aktarmayı dene, sonucu söyle; ve/veya (b) Archidekt'ten aldığın bir koleksiyon CSV'si.
 - **Format:** (a) kısa metin, hata varsa ekran görüntüsü; (b) CSV dosyası, değiştirmeden.
 - **Neden:** Archidekt kolon adları doğrulanamadı.
 
-## 6. Kararların
+## 7. Kararların
 
 - [ ] **Filtreler:** Renk / set / nadirlik / fiyat aralığı filtreleri sade bir "Filtre" sayfası olarak geri gelsin mi? (Şu an kapalı, senin isteğinle.)
 - [ ] **Yol haritası önceliği** (spec §6): kur çevirici (TRY/EUR), Card Kingdom alım (buylist) fiyatları, fiyat geçmişi ve en çok değişenler, kondisyona göre fiyat çarpanı, kendi seslerin, takas listesi. Hangisi önce?
