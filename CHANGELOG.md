@@ -2,7 +2,7 @@
 
 All notable changes to Cardfall. Versioning follows [Semantic Versioning](https://semver.org/); until 1.0,
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
-Versions before 0.5.1 were assigned retroactively from the commit history.
+Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
 ## [0.6.1] — 2026-12-02
 

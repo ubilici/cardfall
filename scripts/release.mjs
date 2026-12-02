@@ -8,13 +8,12 @@
 import { readFileSync } from 'node:fs';
 import { parseChangelog } from './changelog.mjs';
 
-/** Versions assigned retroactively (see CHANGELOG.md) → the commit each one shipped in. */
+/**
+ * Versions assigned retroactively (see CHANGELOG.md) → the commit each one shipped in.
+ * GitHub releases start at 0.5.0: the Actions token may not tag older commits (their workflow files differ
+ * from today's), and the owner chose to keep 0.1.0–0.4.0 in the changelog only.
+ */
 const RELEASED_AT = {
-  '0.1.0': 'c9528723ec9eefaac696c875ac74d5f18e4dae4b',
-  '0.2.0': 'bac09036a3db97f98cd34d6cef9670a6bb1da605',
-  '0.2.1': '5139bb8bbfab95b5f499e811020e0a24b64ad452',
-  '0.3.0': '742474ab5b00095c7ecc8dd64407e7f1b3145aa3',
-  '0.4.0': 'e32f545b228ad38f8fb3ca12b12049cb0f810920',
   '0.5.0': '39018872da720038581225b053c2157a14a18874',
   '0.5.1': '52222bdd480c13dbb9f2904ff10f4921721b0891',
   '0.5.2': '396ed38ae042b358f19d98234cc1c15edca83b7b',
