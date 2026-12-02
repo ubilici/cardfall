@@ -1197,3 +1197,12 @@ button.wide {
   font-size: 13px;
   text-decoration: underline;
 }
+
+.not-found {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--muted);
+  max-height: 40vh;
+  overflow-y: auto;
+}

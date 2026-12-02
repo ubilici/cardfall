@@ -110,6 +110,17 @@ export async function cardsByIds(ids: string[]): Promise<ScryCard[]> {
   return out;
 }
 
+/** Resolves up to 75 identifiers per request (id, set + collector_number, or name [+ set]). */
+export async function cardsByIdentifiers(idents: object[], onProgress?: (done: number) => void): Promise<ScryCard[]> {
+  const out: ScryCard[] = [];
+  for (let i = 0; i < idents.length; i += 75) {
+    const res = await request<{ data: ScryCard[] }>('/cards/collection', { identifiers: idents.slice(i, i + 75) });
+    out.push(...(res?.data ?? []));
+    onProgress?.(Math.min(idents.length, i + 75));
+  }
+  return out;
+}
+
 /** Colours of a card, falling back to the faces of double-faced cards. */
 export function cardColors(card: ScryCard): string[] {
   if (card.colors) return card.colors;

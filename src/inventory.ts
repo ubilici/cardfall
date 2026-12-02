@@ -143,6 +143,38 @@ export function addCopy(card: ScryCard, o: AddOptions): { key: string; copyId: s
   return { key, copyId: copy.id };
 }
 
+/** Bulk add from an import: `qty` copies, the first `forSale` of them marked for sale. One save. */
+export function addImported(card: ScryCard, o: { finish: Finish; condition: Condition; qty: number; forSale: number; ckPrice?: number | null }) {
+  const key = itemKey(card.id, o.finish, o.condition);
+  const now = new Date().toISOString();
+  const existing = items.get(key);
+  const base = existing ?? {
+    key,
+    scryfallId: card.id,
+    name: card.name,
+    set: card.set,
+    setName: card.set_name,
+    number: card.collector_number,
+    rarity: card.rarity,
+    colors: cardColors(card),
+    typeLine: card.type_line ?? '',
+    image: cardImage(card, 'small'),
+    finish: o.finish,
+    condition: o.condition,
+    copies: [],
+    addedAt: now,
+    updatedAt: now,
+    prices: { cardmarket: null, tcgplayer: null, cardkingdom: null },
+  };
+  const copies: Copy[] = Array.from({ length: o.qty }, (_, i) => ({ id: newId(), status: i < o.forSale ? 'sale' : 'keep', addedAt: now }));
+  save({
+    ...base,
+    copies: [...base.copies, ...copies],
+    prices: { ...base.prices, ...scryfallPrices(card, o.finish), cardkingdom: o.ckPrice ?? base.prices.cardkingdom },
+    pricesUpdatedAt: now,
+  });
+}
+
 /** Adds another copy to an existing entry (same printing, finish, condition). */
 export function addCopyLike(key: string, status: CopyStatus = 'keep') {
   const item = items.get(key);

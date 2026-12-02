@@ -25,6 +25,7 @@ import {
   type Site,
 } from '../inventory';
 import { backupBlob, lastBackupAt, parseBackup, persistState, requestPersistence, restoreBackup } from '../backup';
+import { rowsFromCsv, runImport, type ImportResult } from '../importer';
 import { refreshInventoryPrices } from '../prices';
 import type { Finish } from '../scryfall';
 import { download, h, toast } from './dom';
@@ -214,6 +215,54 @@ export class InventoryView {
     input.click();
   }
 
+  private importCsv() {
+    const input = h('input', { type: 'file', accept: '.csv,text/csv' });
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        const { rows, skipped } = rowsFromCsv(await file.text());
+        const cards = rows.reduce((n, r) => n + r.qty, 0);
+        if (!rows.length) throw new Error('No card rows found.');
+        if (!confirm(`Import ${cards} cards (${rows.length} rows) from ${file.name}?${skipped ? `\n${skipped} empty rows will be skipped.` : ''}`)) return;
+        this.closeOverlay();
+        toast('Looking up cards on Scryfall…');
+        const res = await runImport(rows, (done, total) => {
+          if (total > 75) toast(`Looking up cards… ${done}/${total}`, 1200);
+        });
+        this.showImportResult(res);
+      } catch (e) {
+        toast(`Import failed: ${e instanceof Error ? e.message : e}`, 4000);
+      }
+    };
+    input.click();
+  }
+
+  private showImportResult(res: ImportResult) {
+    this.overlay.hidden = false;
+    this.overlay.replaceChildren(
+      h(
+        'div',
+        { class: 'sheet inv-menu' },
+        h('div', { class: 'inv-name big' }, `Imported ${res.added} card${res.added === 1 ? '' : 's'}`),
+        h('div', { class: 'muted' }, `${res.entries} entries added or merged.`),
+        res.notFound.length
+          ? h(
+              'div',
+              {},
+              h('div', { class: 'menu-label' }, `${res.notFound.length} rows not found on Scryfall:`),
+              h(
+                'ul',
+                { class: 'not-found' },
+                ...res.notFound.map((r) => h('li', {}, `Line ${r.line}: ${r.qty}× ${r.name ?? r.scryfallId ?? '?'}${r.set ? ` (${r.set.toUpperCase()}${r.number ? ` #${r.number}` : ''})` : ''}`)),
+              ),
+            )
+          : null,
+        h('button', { class: 'wide', onclick: () => this.closeOverlay() }, 'Done'),
+      ),
+    );
+  }
+
   // ---- overlays ---------------------------------------------------------------------------
 
   private closeOverlay() {
@@ -233,6 +282,7 @@ export class InventoryView {
         { class: 'sheet inv-menu' },
         h('div', { class: 'menu-label' }, 'Export collection (CSV)'),
         h('div', { class: 'row' }, ...CSV_FORMATS.map((f) => h('button', { onclick: () => csv(collectionCsv(allItems(), f.id), `cardfall-${f.id}-${stamp}.csv`) }, f.name))),
+        h('button', { class: 'wide', onclick: () => this.importCsv() }, 'Import collection CSV…'),
         h('div', { class: 'menu-label' }, 'For sale'),
         h('button', { class: 'wide', onclick: () => csv(forSaleCsv(allItems()), `cardfall-for-sale-${stamp}.csv`) }, 'Export for-sale list (CSV)'),
         h('div', { class: 'menu-label' }, 'Prices'),
