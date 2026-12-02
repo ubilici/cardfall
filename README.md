@@ -44,7 +44,12 @@ Implemented:
 - **Fly to inventory** — the card shrinks into the counter, which counts up together with the per-site totals.
 - Captures with no readable text (e.g. the stack was lifted) are logged but skip the review window.
 
-Not yet: offline PWA caching.
+- **Backup & import** — JSON backup/restore (merge or replace) of inventory, settings and calibration;
+  collection CSV import (Moxfield, ManaBox, Archidekt, Cardfall). The app asks the browser for persistent
+  storage and nudges when there is no backup from the last 7 days.
+- **Offline** — a service worker caches the app and the OCR engine, so the installed app opens and reads cards
+  without a connection (Scryfall lookups and prices still need the network). HTML is network-first, so new
+  deploys arrive on the next load.
 
 ### Card Kingdom prices
 

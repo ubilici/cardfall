@@ -1,11 +1,16 @@
 // Copies Tesseract.js worker, WASM core (LSTM-only builds, wasm embedded in the .wasm.js) and English language data
-// into public/tesseract so the app works without any third-party CDN.
-import { mkdirSync, copyFileSync, existsSync } from 'node:fs';
+// into public/tesseract/<version>/ so the app works without any third-party CDN.
+// The version is part of the path, so the service worker can cache these files forever.
+import { mkdirSync, copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const out = join(root, 'public', 'tesseract');
+const ver = (pkg) => JSON.parse(readFileSync(join(root, 'node_modules', pkg, 'package.json'), 'utf8')).version;
+export const OCR_VERSION = `${ver('tesseract.js')}-${ver('tesseract.js-core')}`;
+const outRoot = join(root, 'public', 'tesseract');
+rmSync(outRoot, { recursive: true, force: true }); // drop older versions
+const out = join(outRoot, OCR_VERSION);
 mkdirSync(out, { recursive: true });
 
 const files = [
@@ -23,4 +28,4 @@ for (const [src, dst] of files) {
   }
   copyFileSync(from, join(out, dst));
 }
-console.log(`[copy-ocr-assets] copied ${files.length} files to public/tesseract`);
+console.log(`[copy-ocr-assets] copied ${files.length} files to public/tesseract/${OCR_VERSION}`);

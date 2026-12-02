@@ -1,6 +1,11 @@
 import { defineConfig } from 'vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+const pkgVersion = (name: string) => JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8')).version as string;
+/** Must match scripts/copy-ocr-assets.mjs (folder name under public/tesseract). */
+const ocrVersion = `${pkgVersion('tesseract.js')}-${pkgVersion('tesseract.js-core')}`;
 
 function version() {
   const pkg = process.env.npm_package_version ?? '0.0.0';
@@ -15,6 +20,6 @@ function version() {
 export default defineConfig({
   base: './',
   plugins: process.env.HTTPS ? [basicSsl()] : [],
-  define: { __APP_VERSION__: JSON.stringify(version()) },
+  define: { __APP_VERSION__: JSON.stringify(version()), __OCR_VERSION__: JSON.stringify(ocrVersion) },
   build: { target: 'es2020' },
 });

@@ -1,7 +1,7 @@
 import { createWorker, OEM, PSM, type Worker } from 'tesseract.js';
 
 // All Tesseract assets are self-hosted under ./tesseract (copied from node_modules at build time).
-const base = () => new URL(`${import.meta.env.BASE_URL}tesseract/`, location.href).href;
+const base = () => new URL(`${import.meta.env.BASE_URL}tesseract/${__OCR_VERSION__}/`, location.href).href;
 
 /** Characters that can appear in the collector info. Artist names get mangled, which is fine. */
 const COLLECTOR_WHITELIST = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz/•★*-. ';

@@ -359,6 +359,11 @@ const isField = (t: EventTarget | null) => t instanceof HTMLElement && !!t.close
 document.addEventListener('selectstart', (e) => !isField(e.target) && e.preventDefault());
 document.addEventListener('contextmenu', (e) => !isField(e.target) && e.preventDefault());
 
+// Offline support for the installed app (production builds only, so dev never serves stale code).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch((e) => console.warn('SW registration failed', e));
+}
+
 void loadSession();
 void loadInventory().then(() => {
   updateCounter();
