@@ -240,3 +240,100 @@ export function measureQuality(g: GrayImage, pxPerMm: number): Quality {
   const overall: Level = vals.includes('bad') ? 'bad' : vals.includes('ok') ? 'ok' : 'good';
   return { sharpness, contrast, glare, pxPerMm, levels, overall };
 }
+
+export interface BlobShape {
+  /** Dark pixels / bounding-box area: ≈0.75+ for a bullet •, ≈0.35–0.55 for a star ★. */
+  fill: number;
+  /** Mean width of the top 30 % of rows / max row width: ≈0.6+ for a disc, low for a star's top spike. */
+  topRatio: number;
+  w: number;
+  h: number;
+  /** Blob size relative to the text height. */
+  relSize: number;
+}
+
+/**
+ * Largest dark blob inside a rectangle of a dark-on-light grayscale image, thresholded halfway
+ * between local background and ink (sharper than the OCR binarisation, which fattens shapes).
+ * Used to tell the collector-line separator apart: • (non-foil) vs ★ (foil).
+ */
+export function largestBlob(g: GrayImage, x0: number, y0: number, x1: number, y1: number, textH: number): BlobShape | null {
+  x0 = Math.max(0, Math.floor(x0));
+  y0 = Math.max(0, Math.floor(y0));
+  x1 = Math.min(g.w, Math.ceil(x1));
+  y1 = Math.min(g.h, Math.ceil(y1));
+  const W = x1 - x0,
+    H = y1 - y0;
+  if (W < 2 || H < 2) return null;
+  let lo = 255,
+    hi = 0;
+  for (let y = y0; y < y1; y++)
+    for (let x = x0; x < x1; x++) {
+      const v = g.data[y * g.w + x];
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+  if (hi - lo < 40) return null;
+  const thr = (lo + hi) / 2;
+  const dark = (x: number, y: number) => g.data[y * g.w + x] < thr;
+  const label = new Int32Array(W * H).fill(-1);
+  let best = -1,
+    bestCount = 0,
+    bestBox = [0, 0, 0, 0];
+  const stack: number[] = [];
+  let id = 0;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const li = (y - y0) * W + (x - x0);
+      if (label[li] >= 0 || !dark(x, y)) continue;
+      let count = 0,
+        bx0 = x,
+        bx1 = x,
+        by0 = y,
+        by1 = y;
+      stack.push(x, y);
+      label[li] = id;
+      while (stack.length) {
+        const cy = stack.pop()!,
+          cx = stack.pop()!;
+        count++;
+        if (cx < bx0) bx0 = cx;
+        if (cx > bx1) bx1 = cx;
+        if (cy < by0) by0 = cy;
+        if (cy > by1) by1 = cy;
+        for (const [nx, ny] of [
+          [cx + 1, cy],
+          [cx - 1, cy],
+          [cx, cy + 1],
+          [cx, cy - 1],
+        ]) {
+          if (nx < x0 || ny < y0 || nx >= x1 || ny >= y1) continue;
+          const ni = (ny - y0) * W + (nx - x0);
+          if (label[ni] >= 0 || !dark(nx, ny)) continue;
+          label[ni] = id;
+          stack.push(nx, ny);
+        }
+      }
+      if (count > bestCount) {
+        bestCount = count;
+        best = id;
+        bestBox = [bx0, by0, bx1, by1];
+      }
+      id++;
+    }
+  }
+  if (best < 0) return null;
+  const [bx0, by0, bx1, by1] = bestBox;
+  const w = bx1 - bx0 + 1,
+    h = by1 - by0 + 1;
+  const rows: number[] = [];
+  for (let y = by0; y <= by1; y++) {
+    let n = 0;
+    for (let x = bx0; x <= bx1; x++) if (label[(y - y0) * W + (x - x0)] === best) n++;
+    rows.push(n);
+  }
+  const maxRow = Math.max(...rows);
+  const top = rows.slice(0, Math.max(1, Math.round(h * 0.3)));
+  const topRatio = top.reduce((a, b) => a + b, 0) / top.length / Math.max(1, maxRow);
+  return { fill: bestCount / (w * h), topRatio, w, h, relSize: Math.max(w, h) / Math.max(1, textH) };
+}

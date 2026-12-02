@@ -182,9 +182,20 @@ export function parseCollectorText(text: string, knownSets?: Set<string>): Parse
       else if (NONFOIL_SEPARATORS.test(sep)) result.foil = false;
     }
   } else {
-    // Glued form, e.g. "DOMeEN" / "DOM*EN".
+    // Glued form, e.g. "DOMeEN", "DOMEN", "DOMENKevWalker" (OCR lost the spaces/bullet).
     for (let k = tokens.length - 1; k >= 0; k--) {
-      const m = tokens[k].alnum && /^([A-Z0-9]{3,5}?)([EOeo])?(EN|DE|FR|IT|ES|PT|JP|KO|RU|CS|CT|PH)$/.exec(tokens[k].text);
+      if (!tokens[k].alnum) continue;
+      const re = /^([A-Z0-9]{3,5}?)([EOeo])?(EN|DE|FR|IT|ES|PT|JP|KO|RU|CS|CT|PH)(?=$|[A-Z][a-z]|[^A-Za-z])/g;
+      let m = re.exec(tokens[k].text);
+      // With a set list, prefer the split whose set code is known.
+      if (m && knownSets?.size) {
+        const all: RegExpExecArray[] = [];
+        for (let len = 3; len <= 5; len++) {
+          const mm = new RegExp(`^([A-Z0-9]{${len}})([EOeo])?(EN|DE|FR|IT|ES|PT|JP|KO|RU|CS|CT|PH)(?=$|[A-Z][a-z]|[^A-Za-z])`).exec(tokens[k].text);
+          if (mm) all.push(mm);
+        }
+        m = all.find((x) => setCodeVariants(x[1], 1).some((v) => knownSets.has(v.toLowerCase()))) ?? m;
+      }
       if (m && /[A-Z]/.test(m[1])) {
         result.lang = m[3];
         result.setCode = m[1];

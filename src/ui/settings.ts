@@ -1,0 +1,128 @@
+import { Camera } from '../camera';
+import { saveSettings, type Sensitivity, type Settings } from '../store';
+import { h } from './dom';
+
+export class SettingsView {
+  readonly el: HTMLElement;
+  private body = h('div', { class: 'settings-body' });
+
+  constructor(
+    private settings: Settings,
+    private camera: Camera,
+    private onChange: (s: Settings, cameraChanged: boolean) => void,
+    onClose: () => void,
+  ) {
+    this.el = h(
+      'section',
+      { class: 'panel settings-panel', hidden: true },
+      h('div', { class: 'panel-head' }, h('div', { class: 'sheet-title' }, 'Settings'), h('button', { onclick: onClose }, 'Close')),
+      this.body,
+    );
+  }
+
+  async show() {
+    this.el.hidden = false;
+    const cams = await Camera.listCameras().catch(() => []);
+    const s = this.settings;
+    const update = (patch: Partial<Settings>, cameraChanged = false) => {
+      Object.assign(s, patch);
+      saveSettings(s);
+      this.onChange(s, cameraChanged);
+    };
+    const select = <T extends string | number>(value: T, options: [T, string][], on: (v: T) => void) =>
+      h(
+        'select',
+        { onchange: (e: Event) => on(options[(e.target as HTMLSelectElement).selectedIndex][0]) },
+        ...options.map(([v, label]) => h('option', { selected: v === value }, label)),
+      );
+
+    this.body.replaceChildren(
+      h('h3', {}, 'Camera'),
+      h(
+        'label',
+        { class: 'field' },
+        'Camera',
+        select(
+          s.deviceId ?? '',
+          [['', 'Default back camera'] as [string, string], ...cams.map((c, i) => [c.deviceId, c.label || `Camera ${i + 1}`] as [string, string])],
+          (v) => update({ deviceId: v || undefined }, true),
+        ),
+      ),
+      h('p', { class: 'muted small' }, `In use: ${this.camera.label || '?'} · ${this.camera.width}×${this.camera.height}`),
+      h(
+        'label',
+        { class: 'field' },
+        'Resolution',
+        select(
+          s.resolution,
+          [
+            [1080, '1080p (fast)'],
+            [1440, '1440p'],
+            [2160, '4K (sharpest text, slower)'],
+          ],
+          (v) => update({ resolution: v }, true),
+        ),
+      ),
+      h('p', { class: 'muted small' }, 'Switching camera or resolution may shift the picture — recalibrate if the boxes no longer line up.'),
+      h('h3', {}, 'Motion detection'),
+      h(
+        'label',
+        { class: 'field' },
+        'Sensitivity',
+        select<Sensitivity>(
+          s.sensitivity,
+          [
+            ['low', 'Low (ignore small movement)'],
+            ['medium', 'Medium'],
+            ['high', 'High'],
+          ],
+          (v) => update({ sensitivity: v }),
+        ),
+      ),
+      h(
+        'label',
+        { class: 'field' },
+        `Still time before capture: ${s.stableMs} ms`,
+        h('input', {
+          type: 'range',
+          min: 150,
+          max: 1000,
+          step: 50,
+          value: s.stableMs,
+          onchange: (e: Event) => {
+            update({ stableMs: +(e.target as HTMLInputElement).value });
+            this.show();
+          },
+        }),
+      ),
+      h('h3', {}, 'Review'),
+      h(
+        'label',
+        { class: 'field' },
+        `Review window: ${(s.reviewMs / 1000).toFixed(1)} s`,
+        h('input', {
+          type: 'range',
+          min: 500,
+          max: 5000,
+          step: 250,
+          value: s.reviewMs,
+          onchange: (e: Event) => {
+            update({ reviewMs: +(e.target as HTMLInputElement).value });
+            this.show();
+          },
+        }),
+      ),
+      h(
+        'label',
+        { class: 'check' },
+        h('input', { type: 'checkbox', checked: s.showDebug, onchange: (e: Event) => update({ showDebug: (e.target as HTMLInputElement).checked }) }),
+        'Show OCR debug info in the review window',
+      ),
+      h('p', { class: 'muted small' }, `Cardfall ${__APP_VERSION__}`),
+    );
+  }
+
+  hide() {
+    this.el.hidden = true;
+  }
+}

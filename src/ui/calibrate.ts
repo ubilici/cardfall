@@ -23,6 +23,10 @@ export class CalibrationView {
   private collectorPreview = h('canvas', { class: 'roi-preview' });
   private titlePreview = h('canvas', { class: 'roi-preview' });
   private saveBtn: HTMLButtonElement;
+  private panel: HTMLElement;
+  private miniQuality: HTMLElement;
+  private detailsBtn: HTMLButtonElement;
+  private expanded = false;
   private zoomRow: HTMLElement;
   private mapper: VideoMapper;
   private grabber = new FrameGrabber();
@@ -47,14 +51,14 @@ export class CalibrationView {
     this.loupe = h('canvas', { class: 'loupe', width: 260, height: 260 });
     this.hint = h('div', { class: 'calib-hint' });
     this.qualityBox = h('div', { class: 'quality-detail' });
-    this.saveBtn = h('button', { class: 'primary', onclick: () => this.save() }, 'Save calibration');
+    this.saveBtn = h('button', { class: 'primary', onclick: () => this.save() }, 'Save');
     this.zoomRow = h('div', { class: 'row' });
 
-    const panel = h(
+    this.miniQuality = h('span', { class: 'mini-q' });
+    this.detailsBtn = h('button', { class: 'small', onclick: () => this.setExpanded(!this.expanded) }, 'Details ▴');
+    const details = h(
       'div',
-      { class: 'sheet calib-sheet' },
-      h('div', { class: 'sheet-title' }, 'Calibration'),
-      this.hint,
+      { class: 'calib-details' },
       h('div', { class: 'roi-label' }, 'Collector info (set code / number) — what OCR will read:'),
       this.collectorPreview,
       h('div', { class: 'roi-label' }, 'Title line (fallback):'),
@@ -69,14 +73,22 @@ export class CalibrationView {
         this.roiSliders('Collector', () => this.collectorRoi, (r) => (this.collectorRoi = r), DEFAULT_COLLECTOR_ROI),
         this.roiSliders('Title', () => this.titleRoi, (r) => (this.titleRoi = r), DEFAULT_TITLE_ROI),
       ),
+    );
+    this.panel = h(
+      'div',
+      { class: 'sheet calib-sheet collapsed' },
+      h('div', { class: 'calib-bar' }, this.hint, this.detailsBtn),
+      details,
       h(
         'div',
         { class: 'row buttons' },
-        h('button', { onclick: () => this.reset() }, 'Reset corners'),
+        this.miniQuality,
+        h('button', { onclick: () => this.reset() }, 'Reset'),
         h('button', { onclick: () => this.close(true) }, 'Cancel'),
         this.saveBtn,
       ),
     );
+    const panel = this.panel;
     this.el = h('section', { class: 'calibrate', hidden: true }, this.canvas, this.loupe, panel);
 
     this.canvas.addEventListener('pointerdown', (e) => this.pointerDown(e));
@@ -117,7 +129,14 @@ export class CalibrationView {
     return box;
   }
 
+  private setExpanded(on: boolean) {
+    this.expanded = on;
+    this.panel.classList.toggle('collapsed', !on);
+    this.detailsBtn.textContent = on ? 'Hide ▾' : 'Details ▴';
+  }
+
   show(existing: Calibration | null) {
+    this.setExpanded(false);
     this.open = true;
     this.el.hidden = false;
     const vw = this.camera.width,
@@ -210,6 +229,7 @@ export class CalibrationView {
     } else if (this.corners.length < 4) {
       const p = this.clampVideo(this.mapper.toVideo(e.clientX, e.clientY));
       this.corners.push(p);
+      if (this.corners.length === 4) setTimeout(() => this.setExpanded(true), 600);
       // Allow immediate fine-tuning of the point just placed.
       this.drag = { idx: this.corners.length - 1, start: { x: e.clientX, y: e.clientY }, orig: { ...p }, pointerId: e.pointerId };
       this.canvas.setPointerCapture(e.pointerId);
@@ -306,9 +326,9 @@ export class CalibrationView {
 
     this.hint.textContent =
       n < 4
-        ? `Tap the card's ${LABELS[n].toLowerCase()} corner (${n + 1}/4). Top = title side. Drag a point to fine-tune it.`
+        ? `Tap the card's ${LABELS[n].toLowerCase()} corner (${n + 1}/4). Top = title side.`
         : geom
-          ? 'Drag points to fine-tune (they move at half speed). Blue box must cover the set code & number.'
+          ? 'Drag points to fine-tune (half speed). Blue box = set code & number, pink = title.'
           : 'Corners must form a convex card shape in order TL → TR → BR → BL. Reset and try again.';
     this.saveBtn.disabled = !geom;
 
@@ -346,6 +366,7 @@ export class CalibrationView {
     const geom = this.geometry();
     if (!geom) {
       this.qualityBox.replaceChildren(h('p', { class: 'muted' }, 'Quality appears once all four corners are placed.'));
+      this.miniQuality.textContent = '';
       return;
     }
     this.grabber.grab(this.camera.video);
@@ -358,5 +379,7 @@ export class CalibrationView {
     drawGray(this.titlePreview, normalizeForOcr(geom.warpForOcr(tregion, this.titleRoi)).img);
     const q: Quality = geom.quality(region, this.collectorRoi);
     this.qualityBox.replaceChildren(qualityView(q, true));
+    this.miniQuality.textContent = `Quality: ${q.overall === 'good' ? 'Good' : q.overall === 'ok' ? 'OK' : 'Poor'}`;
+    this.miniQuality.className = `mini-q ${q.overall}`;
   }
 }

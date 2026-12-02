@@ -1,0 +1,330 @@
+import './style.css';
+import { Camera, FrameGrabber } from './camera';
+import { MotionDetector, type MotionState } from './motion';
+import { initOcr } from './ocr';
+import { CardGeometry, captureFrame, recognize, type Capture, type Recognition } from './recognize';
+import { knownSetCodes } from './scryfall';
+import { addEntry, allEntries, entryFromRecognition, loadSession, onSessionChange, removeEntry, updateEntry, type ScanEntry } from './session';
+import { aspectMismatch, loadCalibration, loadSettings, saveCalibration, type Calibration } from './store';
+import { CalibrationView } from './ui/calibrate';
+import { $, toast } from './ui/dom';
+import { LogView } from './ui/log';
+import { fitCanvas, strokePoly, VideoMapper } from './ui/overlay';
+import { qualityView } from './ui/quality';
+import { ReviewView } from './ui/review';
+import { SettingsView } from './ui/settings';
+
+const settings = loadSettings();
+let calibration: Calibration | null = loadCalibration();
+let geom: CardGeometry | null = null;
+
+const video = $('#video') as HTMLVideoElement;
+const stage = $('#stage');
+const overlay = $('#overlay') as HTMLCanvasElement;
+const statusEl = $('#status');
+const meterEl = $('#meter').firstElementChild as HTMLElement;
+const qualityEl = $('#quality');
+const counterEl = $('#counter');
+const undoBtn = $('#btn-undo') as HTMLButtonElement;
+const torchBtn = $('#btn-torch') as HTMLButtonElement;
+
+const camera = new Camera(video);
+const grabber = new FrameGrabber();
+const mapper = new VideoMapper(video, stage);
+const motion = new MotionDetector(video, () => geom?.zone() ?? null);
+motion.sensitivity = settings.sensitivity;
+motion.stableMs = settings.stableMs;
+
+const calibView = new CalibrationView(camera, stage);
+const review = new ReviewView();
+review.showDebug = settings.showDebug;
+const logView = new LogView(() => closePanel());
+const settingsView = new SettingsView(settings, camera, onSettingsChange, () => closePanel());
+document.getElementById('app')!.append(calibView.el, review.el, logView.el, settingsView.el);
+
+let ocrStatus = '';
+let processing = 0;
+const captureQueue: Capture[] = [];
+const reviewQueue: { entry: ScanEntry; rec: Recognition }[] = [];
+let panelOpen = false;
+
+// ---- status ---------------------------------------------------------------------------
+
+const STATE_TEXT: Record<MotionState, string> = {
+  idle: 'Waiting for card',
+  motion: 'Motion…',
+  settling: 'Settling…',
+  paused: 'Paused',
+  stopped: 'Stopped',
+};
+
+function updateStatus() {
+  let text = STATE_TEXT[motion.state];
+  let cls = motion.state;
+  if (!calibration) {
+    text = 'Not calibrated';
+    cls = 'stopped';
+  } else if (processing || captureQueue.length) {
+    text = `Reading… ${captureQueue.length ? `(+${captureQueue.length})` : ''}`;
+    cls = 'settling';
+  }
+  if (ocrStatus) text += ` · ${ocrStatus}`;
+  statusEl.textContent = text;
+  statusEl.className = `pill ${cls}`;
+}
+motion.onState = updateStatus;
+
+function updateCounter() {
+  const n = allEntries().filter((e) => e.card).length;
+  counterEl.textContent = `${n} card${n === 1 ? '' : 's'}`;
+}
+
+// ---- geometry -------------------------------------------------------------------------
+
+function rebuildGeometry() {
+  geom = null;
+  if (!calibration || !camera.width) return;
+  if (aspectMismatch(calibration, camera.width, camera.height)) {
+    toast('Camera picture changed shape since calibration — please recalibrate.');
+    openCalibration();
+    return;
+  }
+  try {
+    geom = new CardGeometry(calibration, camera.width, camera.height);
+  } catch {
+    geom = null;
+  }
+}
+
+// ---- capture → recognise → review ----------------------------------------------------
+
+function flash() {
+  const f = $('#flash');
+  f.classList.remove('on');
+  void f.offsetWidth;
+  f.classList.add('on');
+}
+
+motion.onCapture = () => {
+  if (!geom) return;
+  flash();
+  captureQueue.push(captureFrame(video, grabber, geom));
+  updateStatus();
+  void processQueue();
+};
+
+async function processQueue() {
+  if (processing) return;
+  processing++;
+  try {
+    while (captureQueue.length) {
+      const cap = captureQueue.shift()!;
+      updateStatus();
+      const rec = await recognize(cap);
+      const entry = entryFromRecognition(cap.id, cap.thumb, rec);
+      addEntry(entry);
+      reviewQueue.push({ entry, rec });
+      void pumpReview();
+    }
+  } catch (e) {
+    console.error(e);
+    toast(`Recognition error: ${e instanceof Error ? e.message : e}`);
+  } finally {
+    processing--;
+    updateStatus();
+  }
+}
+
+let reviewing = false;
+async function pumpReview() {
+  if (reviewing) return;
+  reviewing = true;
+  while (reviewQueue.length) {
+    const { entry, rec } = reviewQueue.shift()!;
+    const res = await review.show(entry, rec, settings.reviewMs);
+    if (res.removed) removeEntry(entry.id);
+    else {
+      updateEntry(entry.id, res.entry);
+      if (res.entry.card) showUndo(entry.id);
+    }
+  }
+  reviewing = false;
+}
+
+review.onInteract = (active) => {
+  if (active) motion.pause();
+  else if (!panelOpen) motion.resume();
+};
+
+let undoTimer = 0;
+let undoId = '';
+function showUndo(id: string) {
+  undoId = id;
+  undoBtn.hidden = false;
+  clearTimeout(undoTimer);
+  undoTimer = window.setTimeout(() => (undoBtn.hidden = true), 6000);
+}
+undoBtn.onclick = () => {
+  if (undoId) removeEntry(undoId);
+  undoBtn.hidden = true;
+  toast('Last card removed');
+};
+
+// ---- overlay + quality ----------------------------------------------------------------
+
+const STATE_COLOR: Record<MotionState, string> = {
+  idle: '#3ddc97',
+  motion: '#ff5d5d',
+  settling: '#ffd166',
+  paused: '#8892a6',
+  stopped: '#8892a6',
+};
+
+function drawOverlay() {
+  requestAnimationFrame(drawOverlay);
+  if (!calibView.el.hidden) return;
+  const ctx = fitCanvas(overlay);
+  meterEl.style.width = `${Math.min(100, motion.level * 1000)}%`;
+  if (!geom) return;
+  const loc = (q: { x: number; y: number }[]) => q.map((p) => mapper.toLocal(p));
+  strokePoly(ctx, loc(geom.quad), STATE_COLOR[motion.state], 3);
+  strokePoly(ctx, loc(geom.roiQuad(geom.cal.collectorRoi)), '#4cc9f0', 1.5, [5, 4]);
+  strokePoly(ctx, loc(geom.roiQuad(geom.cal.titleRoi)), '#f72585', 1.5, [5, 4]);
+}
+
+function pollQuality() {
+  if (geom && camera.width && motion.state === 'idle' && !processing && calibView.el.hidden && !review.isOpen) {
+    grabber.grab(video);
+    const b = geom.roiBox(geom.cal.collectorRoi);
+    const q = geom.quality(grabber.region(b.x, b.y, b.w, b.h), geom.cal.collectorRoi);
+    qualityEl.replaceChildren(qualityView(q));
+  }
+}
+
+// ---- panels ---------------------------------------------------------------------------
+
+function openCalibration() {
+  closePanel();
+  panelOpen = true;
+  motion.pause();
+  calibView.show(calibration);
+}
+
+calibView.onSave = (cal) => {
+  calibration = cal;
+  saveCalibration(cal);
+  panelOpen = false;
+  rebuildGeometry();
+  startMotion(true);
+  toast('Calibration saved');
+};
+calibView.onCancel = () => {
+  panelOpen = false;
+  if (calibration) startMotion(false);
+  updateStatus();
+};
+
+function startMotion(resetRef: boolean) {
+  if (!geom) return;
+  if (motion.state === 'stopped') motion.start();
+  else if (motion.state === 'paused') motion.resume();
+  if (resetRef) motion.resetReference();
+  updateStatus();
+}
+
+function openPanel(p: LogView | SettingsView) {
+  closePanel();
+  panelOpen = true;
+  motion.pause();
+  p.show();
+}
+
+function closePanel() {
+  logView.hide();
+  settingsView.hide();
+  if (panelOpen && calibView.el.hidden) {
+    panelOpen = false;
+    if (!review.isOpen) motion.resume();
+  }
+  updateStatus();
+}
+
+async function onSettingsChange(s: typeof settings, cameraChanged: boolean) {
+  motion.sensitivity = s.sensitivity;
+  motion.stableMs = s.stableMs;
+  review.showDebug = s.showDebug;
+  if (cameraChanged) {
+    await startCamera();
+    settingsView.show();
+  }
+}
+
+$('#btn-calibrate').onclick = openCalibration;
+$('#btn-log').onclick = () => openPanel(logView);
+$('#btn-settings').onclick = () => openPanel(settingsView);
+$('#btn-scan').onclick = () => {
+  if (!geom) return openCalibration();
+  motion.forceCapture();
+};
+torchBtn.onclick = async () => {
+  await camera.setTorch(!camera.torchOn).catch(() => toast('Torch not available'));
+  torchBtn.classList.toggle('on', camera.torchOn);
+};
+
+// ---- startup --------------------------------------------------------------------------
+
+async function keepAwake() {
+  try {
+    await (navigator as any).wakeLock?.request('screen');
+  } catch {
+    /* not supported / denied */
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && camera.stream) void keepAwake();
+});
+
+async function startCamera() {
+  motion.stop();
+  await camera.start(settings);
+  torchBtn.hidden = !camera.caps.torch;
+  if (calibration?.zoom && camera.caps.zoom) await camera.setZoom(calibration.zoom).catch(() => undefined);
+  rebuildGeometry();
+  if (!calibration) openCalibration();
+  else if (geom) startMotion(true);
+  updateStatus();
+}
+
+$('#btn-start').onclick = async () => {
+  const err = $('#start-error');
+  err.textContent = '';
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera API unavailable. Open the app over HTTPS.');
+    await startCamera();
+    $('#start').hidden = true;
+    void keepAwake();
+  } catch (e) {
+    err.textContent = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+  }
+};
+
+void loadSession().then(updateCounter);
+onSessionChange(updateCounter);
+void knownSetCodes();
+initOcr((status, progress) => {
+  ocrStatus = status === 'recognizing text' ? '' : progress !== undefined && progress < 1 ? `${status} ${Math.round(progress * 100)}%` : '';
+  updateStatus();
+}).then(
+  () => {
+    ocrStatus = '';
+    updateStatus();
+  },
+  (e) => {
+    ocrStatus = 'OCR failed to load';
+    console.error(e);
+    updateStatus();
+  },
+);
+requestAnimationFrame(drawOverlay);
+setInterval(pollQuality, 1000);
+updateStatus();

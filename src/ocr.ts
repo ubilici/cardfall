@@ -4,7 +4,7 @@ import { createWorker, OEM, PSM, type Worker } from 'tesseract.js';
 const base = () => new URL(`${import.meta.env.BASE_URL}tesseract/`, location.href).href;
 
 /** Characters that can appear in the collector info. Artist names get mangled, which is fine. */
-const COLLECTOR_WHITELIST = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz/•★*-.';
+const COLLECTOR_WHITELIST = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz/•★*-. ';
 
 let workerPromise: Promise<Worker> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
@@ -35,10 +35,17 @@ function exclusive<T>(fn: () => Promise<T>): Promise<T> {
   return p;
 }
 
+export interface OcrWord {
+  text: string;
+  line: number;
+  bbox: { x0: number; y0: number; x1: number; y1: number };
+}
+
 export interface OcrResult {
   text: string;
   confidence: number;
   ms: number;
+  words: OcrWord[];
 }
 
 async function run(img: HTMLCanvasElement, params: Record<string, string>): Promise<OcrResult> {
@@ -46,8 +53,16 @@ async function run(img: HTMLCanvasElement, params: Record<string, string>): Prom
   return exclusive(async () => {
     const t0 = performance.now();
     await worker.setParameters({ user_defined_dpi: '300', preserve_interword_spaces: '1', ...params });
-    const { data } = await worker.recognize(img);
-    return { text: data.text.trim(), confidence: data.confidence, ms: Math.round(performance.now() - t0) };
+    const { data } = await worker.recognize(img, {}, { text: true, blocks: true });
+    const words: OcrWord[] = [];
+    let line = 0;
+    for (const b of data.blocks ?? [])
+      for (const p of b.paragraphs)
+        for (const l of p.lines) {
+          for (const w of l.words) words.push({ text: w.text, line, bbox: w.bbox });
+          line++;
+        }
+    return { text: data.text.trim(), confidence: data.confidence, ms: Math.round(performance.now() - t0), words };
   });
 }
 

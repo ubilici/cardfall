@@ -99,3 +99,17 @@ describe('cleanTitle', () => {
     expect(cleanTitle('~ Llanowar Elves ©\n')).toBe('Llanowar Elves');
   });
 });
+
+describe('glued OCR output', () => {
+  it('splits set+lang+artist without spaces', () => {
+    const p = parseCollectorText('0168C\nDOMENKevWalker', SETS);
+    expect(p.collectorNumber).toBe('168');
+    expect(p.rarity).toBe('C');
+    expect(p.setCandidates[0]).toBe('dom');
+    expect(p.lang).toBe('EN');
+  });
+  it('handles OCR misread of set when glued', () => {
+    const p = parseCollectorText('0168C\nDONENKevWalker', SETS);
+    expect(p.setCandidates).toContain('dom');
+  });
+});

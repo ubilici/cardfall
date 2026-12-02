@@ -91,6 +91,7 @@ export class ReviewView {
     this.stopTimer();
     if (this.editing) this.onInteract(false);
     this.editing = false;
+    this.el.classList.remove('editing');
     this.el.hidden = true;
     const r = this.resolve;
     this.resolve = null;
@@ -174,7 +175,9 @@ export class ReviewView {
     this.editing = true;
     this.stopTimer();
     this.onInteract(true);
+    this.el.classList.add('editing');
     this.render();
+    this.el.querySelector('.editor')?.scrollIntoView({ block: 'end' });
   }
 
   private editor() {

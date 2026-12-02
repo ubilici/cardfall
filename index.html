@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0d0f14" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <title>Cardfall</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="stage">
+        <video id="video" playsinline muted autoplay></video>
+        <canvas id="overlay"></canvas>
+      </div>
+      <header id="topbar">
+        <div class="status-wrap">
+          <span id="status" class="pill">Starting…</span>
+          <span id="meter"><span></span></span>
+        </div>
+        <div id="quality"></div>
+        <div class="top-buttons">
+          <button id="btn-torch" class="icon" hidden title="Torch">💡</button>
+          <button id="btn-calibrate" class="icon" title="Calibrate">⌖</button>
+          <button id="btn-log" class="icon" title="Scan log">☰</button>
+          <button id="btn-settings" class="icon" title="Settings">⚙</button>
+        </div>
+      </header>
+      <footer id="bottombar">
+        <div id="counter">0 cards</div>
+        <button id="btn-undo" hidden>Undo</button>
+        <button id="btn-scan" class="primary">Scan now</button>
+      </footer>
+      <div id="flash"></div>
+      <div id="start">
+        <h1>Cardfall</h1>
+        <p>Put the phone in the Card Slinger holder, then start the camera.</p>
+        <button id="btn-start" class="primary big">Start camera</button>
+        <p id="start-error" class="error"></p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

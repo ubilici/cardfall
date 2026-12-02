@@ -30,7 +30,10 @@ export class Camera {
         width: { ideal: long },
         height: { ideal: settings.resolution },
         frameRate: { ideal: 30 },
-      },
+        // Native camera frames only: no browser-side crop/scale (keeps OCR pixels real and
+        // keeps the picture geometry stable between sessions).
+        resizeMode: { ideal: 'none' },
+      } as MediaTrackConstraints & { resizeMode: ConstrainDOMString },
     };
     try {
       this.stream = await navigator.mediaDevices.getUserMedia(constraints);
