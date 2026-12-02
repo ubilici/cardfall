@@ -8,7 +8,7 @@ import { refreshInventoryPrices } from './prices';
 import { configureSound, playShutter, unlockAudio } from './sound';
 import { CardGeometry, captureFrame, recognize, type Capture, type Recognition } from './recognize';
 import { knownSetCodes } from './scryfall';
-import { addEntry, allEntries, entryFromRecognition, loadSession, removeEntry, updateEntry, type ScanEntry } from './session';
+import { addEntry, allEntries, entryFromRecognition, loadSession, removeEntry, setExportContext, updateEntry, type ScanEntry } from './session';
 import { aspectMismatch, loadCalibration, loadSettings, saveCalibration, type Calibration } from './store';
 import { CalibrationView } from './ui/calibrate';
 import { $, toast } from './ui/dom';
@@ -371,6 +371,23 @@ void loadInventory().then(() => {
   refreshInventoryPrices().catch((e) => console.warn('price refresh failed', e));
 });
 onInventoryChange(updateCounter);
+// Debug exports carry the setup (camera, resolution, settings, read regions) for remote tuning.
+setExportContext(() => {
+  const { deviceId: _d, ...s } = settings;
+  return {
+    settings: s,
+    camera: { label: camera.label, width: camera.width, height: camera.height, zoom: camera.zoom, torch: camera.torchOn },
+    calibration: calibration && {
+      videoW: calibration.videoW,
+      videoH: calibration.videoH,
+      zoom: calibration.zoom,
+      collectorRoi: calibration.collectorRoi,
+      titleRoi: calibration.titleRoi,
+      savedAt: calibration.savedAt,
+    },
+    screen: { w: screen.width, h: screen.height, dpr: devicePixelRatio, standalone: matchMedia('(display-mode: standalone)').matches },
+  };
+});
 void knownSetCodes();
 initOcr((status, progress) => {
   ocrStatus = status === 'recognizing text' ? '' : progress !== undefined && progress < 1 ? `${status} ${Math.round(progress * 100)}%` : '';

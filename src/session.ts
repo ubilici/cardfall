@@ -147,12 +147,19 @@ export function clearSession() {
 }
 
 /** Debug export: everything incl. OCR crops, so failures can be analysed offline. */
+/** Device/setup facts added to debug exports so they don't have to be reported by hand. */
+let exportContext: () => Record<string, unknown> = () => ({});
+export function setExportContext(fn: () => Record<string, unknown>) {
+  exportContext = fn;
+}
+
 export function exportJson(): Blob {
   const payload = {
     app: 'cardfall',
     version: __APP_VERSION__,
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
+    context: exportContext(),
     entries,
   };
   return new Blob([JSON.stringify(payload, null, 1)], { type: 'application/json' });

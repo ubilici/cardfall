@@ -1,0 +1,14 @@
+# Cardfall — notes for Claude
+
+- Product spec: `SPEC.md`. Feature overview and how to run/build/deploy: `README.md`.
+- The user writes in Turkish; answer in Turkish. App UI stays English.
+- **What we're waiting on from the user lives in `docs/beklenenler.md`.** When the user asks what is expected
+  from them (e.g. "benden ne bekliyorsun?"), answer item by item from that file: what, in which format, how to
+  produce it. Keep it current: tick items the user delivered, add new asks, update the date.
+- The repository is **public**: never commit secrets, personal data (names, e-mails, locations) or
+  environment paths. Scan the staged diff before every commit.
+- Workflow agreed with the user: commit finished work, push the working branch, then fast-forward `main`
+  (Pages deploys from `main`). Verify the deploy run afterwards.
+- Real-card tuning uses debug exports + `npm run replay -- <export.json>` (see README, "Replay tool").
+- Tests: `npm test` (Vitest). The camera pipeline is checked end-to-end with a fake camera feed in headless
+  Chromium; Scryfall/MTGJSON are not reachable from the dev container, so mock them in such tests.
