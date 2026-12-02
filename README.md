@@ -140,7 +140,8 @@ offline mode and Card Kingdom buylist. `@playwright/test` is pinned to 1.63.0.
   GitHub Pages. Pages must be enabled once under *Settings → Pages → Source: GitHub Actions*.
 - **Release** (`.github/workflows/release.yml`) — on every push to `main`, creates the GitHub release and tag for
   the version in `package.json` (notes from [CHANGELOG.md](CHANGELOG.md)) if it does not exist yet. Run it
-  manually with *backfill* to release the historical versions.
+  manually with *backfill* to release the historical versions (GitHub releases start at 0.5.0; earlier
+  versions are in the changelog only).
 
 ### 🔁 Replay tool (tuning on real scans)
 
