@@ -68,9 +68,17 @@ export async function buildScenes() {
   try {
     for (const [file, o] of Object.entries(FEEDS)) {
       const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: o.scale ?? 1 });
+      // CI Chromium occasionally fails a capture ("Unable to capture screenshot"): retry a few times.
       const shot = async (y: number, show: boolean) => {
-        await page.setContent(html(y, show, o));
-        return page.screenshot({ type: 'jpeg', quality: 90 });
+        for (let attempt = 1; ; attempt++) {
+          try {
+            await page.setContent(html(y, show, o));
+            return await page.screenshot({ type: 'jpeg', quality: 90 });
+          } catch (e) {
+            if (attempt >= 4) throw e;
+            await page.waitForTimeout(250 * attempt);
+          }
+        }
       };
       const frames: Buffer[] = [];
       for (let i = 0; i < 15; i++) frames.push(await shot(0, false));
