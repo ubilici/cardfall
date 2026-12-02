@@ -14,8 +14,10 @@ export interface Settings {
   stableMs: number;
   /** Review window length. */
   reviewMs: number;
-  /** Show OCR crops / raw text in the review panel. */
+  /** Show OCR crops / raw text in the review panel (only while `advanced` is on). */
   showDebug: boolean;
+  /** Shows the advanced tools: scan log, tuning settings, debug info, calibration details. */
+  advanced: boolean;
   /** Status and condition given to newly scanned copies. */
   defaultStatus: CopyStatus;
   defaultCondition: Condition;
@@ -34,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   stableMs: 300,
   reviewMs: 1500,
   showDebug: true,
+  advanced: false,
   defaultStatus: 'keep',
   defaultCondition: 'NM',
   detectFoil: true,

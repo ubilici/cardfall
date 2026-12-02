@@ -21,7 +21,7 @@ Last updated: 2026-12-02
 
 ## 1. Debug export (most important)
 
-- [ ] **What:** Scan log (clock icon, top right) → **Export debug JSON** (`cardfall-scans-<date>.json`).
+- [ ] **What:** Settings → turn on **Advanced** → **Open scan log** → **Export debug JSON** (`cardfall-scans-<date>.json`).
 - **Format:** the JSON exactly as the app downloads it, **unmodified**. It can be a few MB (it contains crops).
 - **How:**
   1. Put the phone in the drop stand, calibrate (frame icon, Auto or tap the corners), check the quality indicator.
@@ -44,7 +44,7 @@ Last updated: 2026-12-02
 
 ## 2. Calibration screenshot
 
-- [ ] **What:** 1–2 screenshots of the calibration screen with **Details open** (blue/pink boxes, the OCR crop and
+- [ ] **What:** 1–2 screenshots of the calibration screen with **Details open** (needs Settings → **Advanced** on; blue/pink boxes, the OCR crop and
   the quality values visible).
 - **Format:** PNG or JPG, a normal phone screenshot.
 - **Why:** to see where the read regions land on a real card and how light/focus look.

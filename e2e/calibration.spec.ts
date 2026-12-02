@@ -9,6 +9,8 @@ test('tapping the four corners calibrates the scanner', async ({ page }) => {
   await page.click('#btn-start');
   await expect(page.locator('.calibrate')).toBeVisible();
   await expect(page.locator('.calib-sheet button.save-btn')).toBeDisabled();
+  // Details (read-region previews, measurements, sliders) are an Advanced-mode tool.
+  await expect(page.locator('.calib-bar').getByRole('button', { name: /Details/ })).toBeHidden();
 
   // 720x1280 video shown with object-fit: contain inside the camera stage (between the bars).
   const box = (await page.locator('#stage').boundingBox())!;

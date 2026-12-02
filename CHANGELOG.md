@@ -4,6 +4,17 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.7.0] — 2026-12-02
+
+### Added
+- **Advanced** switch at the bottom of Settings (off by default). It reveals the scan log, resolution and
+  motion-detection tuning, the OCR debug toggle and the build number.
+
+### Changed
+- Simpler screens while Advanced is off: no scan-log button in the top bar, no OCR debug info in the review
+  window, no *Details* in calibration, and the top bar shows only quality problems in plain words
+  (*Blurry*, *Too dark*, *Glare*, *Text too small*) instead of every measurement chip.
+
 ## [0.6.1] — 2026-12-02
 
 ### Fixed

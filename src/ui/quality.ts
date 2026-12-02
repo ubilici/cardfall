@@ -5,7 +5,7 @@ const HINTS: Record<keyof Quality['levels'], Record<Exclude<Level, 'good'>, stri
   sharpness: { ok: 'Slightly soft focus.', bad: 'Blurry: check focus (lens too close?) and that the phone is steady.' },
   contrast: { ok: 'Contrast is low — more light helps.', bad: 'Too dark / flat: add light over the scanning zone.' },
   glare: { ok: 'Some glare on the text.', bad: 'Glare on the text: move or diffuse the light, avoid a direct reflection.' },
-  resolution: { ok: 'Text is small in the picture.', bad: 'Text too small: higher resolution (Settings), zoom, or lower the phone.' },
+  resolution: { ok: 'Text is small in the picture.', bad: 'Text too small: higher resolution (Settings → Advanced), zoom, or lower the phone.' },
 };
 
 const NAMES: Record<keyof Quality['levels'], string> = {
@@ -13,6 +13,14 @@ const NAMES: Record<keyof Quality['levels'], string> = {
   contrast: 'Contrast',
   glare: 'Glare',
   resolution: 'Resolution',
+};
+
+/** Plain words for the problem chips shown outside Advanced mode. */
+const PROBLEM: Record<keyof Quality['levels'], string> = {
+  sharpness: 'Blurry',
+  contrast: 'Too dark',
+  glare: 'Glare',
+  resolution: 'Text too small',
 };
 
 function value(k: keyof Quality['levels'], q: Quality): string {
@@ -28,13 +36,17 @@ function value(k: keyof Quality['levels'], q: Quality): string {
   }
 }
 
-/** Compact chips (scan view) or chips + hints (calibration). */
-export function qualityView(q: Quality, detailed = false): HTMLElement {
-  const keys = Object.keys(q.levels) as (keyof Quality['levels'])[];
+/** Compact chips (scan view; `problemsOnly` hides the good ones) or chips + hints (calibration). */
+export function qualityView(q: Quality, detailed = false, problemsOnly = false): HTMLElement {
+  const keys = (Object.keys(q.levels) as (keyof Quality['levels'])[]).filter((k) => !problemsOnly || q.levels[k] === 'bad');
   const chips = h(
     'div',
     { class: 'q-chips' },
-    ...keys.map((k) => h('span', { class: `q-chip ${q.levels[k]}`, title: NAMES[k] }, h('b', {}, NAMES[k]), detailed ? ' ' + value(k, q) : '')),
+    ...keys.map((k) =>
+      problemsOnly
+        ? h('span', { class: 'q-chip bad', title: HINTS[k].bad }, h('b', {}, PROBLEM[k]))
+        : h('span', { class: `q-chip ${q.levels[k]}`, title: NAMES[k] }, h('b', {}, NAMES[k]), detailed ? ' ' + value(k, q) : ''),
+    ),
   );
   if (!detailed) return chips;
   const hints = keys.filter((k) => q.levels[k] !== 'good').map((k) => h('li', {}, HINTS[k][q.levels[k] as Exclude<Level, 'good'>]));

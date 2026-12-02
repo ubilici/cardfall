@@ -45,10 +45,11 @@ motion.stableMs = settings.stableMs;
 
 configureSound({ enabled: settings.sound, volume: settings.volume });
 const calibView = new CalibrationView(camera, stage);
+calibView.advanced = settings.advanced;
 const review = new ReviewView();
-review.showDebug = settings.showDebug;
+review.showDebug = settings.advanced && settings.showDebug;
 const logView = new LogView(() => closePanel());
-const settingsView = new SettingsView(settings, camera, onSettingsChange, () => closePanel());
+const settingsView = new SettingsView(settings, camera, onSettingsChange, () => closePanel(), () => openPanel(logView));
 const inventoryView = new InventoryView(() => closePanel());
 document.getElementById('app')!.append(calibView.el, review.el, logView.el, settingsView.el, inventoryView.el);
 
@@ -239,7 +240,8 @@ function pollQuality() {
     grabber.grab(video);
     const b = geom.roiBox(geom.cal.collectorRoi);
     const q = geom.quality(grabber.region(b.x, b.y, b.w, b.h), geom.cal.collectorRoi);
-    qualityEl.replaceChildren(qualityView(q));
+    // Simple mode shows only problems; Advanced shows every measurement chip.
+    qualityEl.replaceChildren(qualityView(q, false, !settings.advanced));
   }
 }
 
@@ -320,7 +322,9 @@ async function ensureCameraLive() {
 async function onSettingsChange(s: typeof settings, cameraChanged: boolean) {
   motion.sensitivity = s.sensitivity;
   motion.stableMs = s.stableMs;
-  review.showDebug = s.showDebug;
+  review.showDebug = s.advanced && s.showDebug;
+  calibView.advanced = s.advanced;
+  if (!s.advanced) qualityEl.replaceChildren();
   configureSound({ enabled: s.sound, volume: s.volume });
   if (cameraChanged) {
     await startCamera();
@@ -329,7 +333,6 @@ async function onSettingsChange(s: typeof settings, cameraChanged: boolean) {
 }
 
 $('#btn-calibrate').onclick = openCalibration;
-$('#btn-log').onclick = () => openPanel(logView);
 counterEl.onclick = () => openPanel(inventoryView);
 $('#btn-settings').onclick = () => openPanel(settingsView);
 $('#btn-scan').onclick = () => {

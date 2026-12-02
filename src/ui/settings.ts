@@ -14,6 +14,7 @@ export class SettingsView {
     private camera: Camera,
     private onChange: (s: Settings, cameraChanged: boolean) => void,
     onClose: () => void,
+    private onOpenLog: () => void,
   ) {
     this.el = h(
       'section',
@@ -51,53 +52,7 @@ export class SettingsView {
           (v) => update({ deviceId: v || undefined }, true),
         ),
       ),
-      h('p', { class: 'muted small' }, `In use: ${this.camera.label || '?'} · ${this.camera.width}×${this.camera.height}`),
-      h(
-        'label',
-        { class: 'field' },
-        'Resolution',
-        select(
-          s.resolution,
-          [
-            [1080, '1080p (fast)'],
-            [1440, '1440p'],
-            [2160, '4K (sharpest text, slower)'],
-          ],
-          (v) => update({ resolution: v }, true),
-        ),
-      ),
-      h('p', { class: 'muted small' }, 'Switching camera or resolution may shift the picture — recalibrate if the boxes no longer line up.'),
-      h('h3', {}, 'Motion detection'),
-      h(
-        'label',
-        { class: 'field' },
-        'Sensitivity',
-        select<Sensitivity>(
-          s.sensitivity,
-          [
-            ['low', 'Low (ignore small movement)'],
-            ['medium', 'Medium'],
-            ['high', 'High'],
-          ],
-          (v) => update({ sensitivity: v }),
-        ),
-      ),
-      h(
-        'label',
-        { class: 'field' },
-        `Still time before capture: ${s.stableMs} ms`,
-        h('input', {
-          type: 'range',
-          min: 150,
-          max: 1000,
-          step: 50,
-          value: s.stableMs,
-          onchange: (e: Event) => {
-            update({ stableMs: +(e.target as HTMLInputElement).value });
-            this.show();
-          },
-        }),
-      ),
+      this.camera.label ? h('p', { class: 'muted small' }, `In use: ${this.camera.label}`) : '',
       h('h3', {}, 'New scans'),
       h(
         'label',
@@ -179,11 +134,84 @@ export class SettingsView {
       ),
       h(
         'label',
-        { class: 'check' },
-        h('input', { type: 'checkbox', checked: s.showDebug, onchange: (e: Event) => update({ showDebug: (e.target as HTMLInputElement).checked }) }),
-        'Show OCR debug info in the review window',
+        { class: 'check switch-row' },
+        h('span', { class: 'switch-text' }, h('b', {}, 'Advanced'), h('span', { class: 'muted small' }, 'Scan log, detection tuning and debug tools')),
+        h('input', {
+          type: 'checkbox',
+          class: 'switch',
+          checked: s.advanced,
+          onchange: (e: Event) => {
+            update({ advanced: (e.target as HTMLInputElement).checked });
+            this.show();
+          },
+        }),
       ),
-      h('footer', { class: 'credit' }, creditLine(), h('div', { class: 'build' }, `build ${__APP_VERSION__}`)),
+      s.advanced
+        ? h(
+            'div',
+            { class: 'advanced-box' },
+            h('h3', {}, 'Scan log'),
+            h('p', { class: 'muted small' }, 'Every capture with OCR text, crops and the decision trail; export the debug JSON from there.'),
+            h('button', { class: 'wide', onclick: () => this.onOpenLog() }, 'Open scan log'),
+            h('h3', {}, 'Camera'),
+            h('p', { class: 'muted small' }, `Stream: ${this.camera.width}×${this.camera.height}`),
+            h(
+              'label',
+              { class: 'field' },
+              'Resolution',
+              select(
+                s.resolution,
+                [
+                  [1080, '1080p (fast)'],
+                  [1440, '1440p'],
+                  [2160, '4K (sharpest text, slower)'],
+                ],
+                (v) => update({ resolution: v }, true),
+              ),
+            ),
+            h('p', { class: 'muted small' }, 'Switching camera or resolution may shift the picture — recalibrate if the boxes no longer line up.'),
+            h('h3', {}, 'Motion detection'),
+            h(
+              'label',
+              { class: 'field' },
+              'Sensitivity',
+              select<Sensitivity>(
+                s.sensitivity,
+                [
+                  ['low', 'Low (ignore small movement)'],
+                  ['medium', 'Medium'],
+                  ['high', 'High'],
+                ],
+                (v) => update({ sensitivity: v }),
+              ),
+            ),
+            h(
+              'label',
+              { class: 'field' },
+              `Still time before capture: ${s.stableMs} ms`,
+              h('input', {
+                type: 'range',
+                min: 150,
+                max: 1000,
+                step: 50,
+                value: s.stableMs,
+                onchange: (e: Event) => {
+                  update({ stableMs: +(e.target as HTMLInputElement).value });
+                  this.show();
+                },
+              }),
+            ),
+            h('h3', {}, 'Debug'),
+            h(
+              'label',
+              { class: 'check' },
+              h('input', { type: 'checkbox', checked: s.showDebug, onchange: (e: Event) => update({ showDebug: (e.target as HTMLInputElement).checked }) }),
+              'Show OCR debug info in the review window',
+            ),
+            h('p', { class: 'muted small' }, 'Read regions and measurements: Calibrate → Details.'),
+          )
+        : '',
+      h('footer', { class: 'credit' }, creditLine(), s.advanced ? h('div', { class: 'build' }, `build ${__APP_VERSION__}`) : ''),
     );
   }
 

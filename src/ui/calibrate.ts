@@ -45,6 +45,8 @@ export class CalibrationView {
   private open = false;
 
   onSave: (c: Calibration) => void = () => {};
+  /** Advanced mode: the Details button (read-region previews, measurements, region sliders). */
+  advanced = false;
   onCancel: () => void = () => {};
 
   constructor(
@@ -145,6 +147,7 @@ export class CalibrationView {
 
   show(existing: Calibration | null) {
     this.setExpanded(false);
+    this.detailsBtn.hidden = !this.advanced;
     this.open = true;
     this.el.hidden = false;
     const vw = this.camera.width,
