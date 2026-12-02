@@ -136,6 +136,9 @@ offline mode and Card Kingdom buylist. `@playwright/test` is pinned to 1.63.0.
 - **Deploy** (`.github/workflows/deploy.yml`) — on every push to `main`, daily (fresh Card Kingdom prices)
   and on demand: unit tests, build, e2e tests (**a red run blocks the deploy**), Card Kingdom sync, then
   GitHub Pages. Pages must be enabled once under *Settings → Pages → Source: GitHub Actions*.
+- **Release** (`.github/workflows/release.yml`) — on every push to `main`, creates the GitHub release and tag for
+  the version in `package.json` (notes from [CHANGELOG.md](CHANGELOG.md)) if it does not exist yet. Run it
+  manually with *backfill* to release the historical versions.
 
 ### 🔁 Replay tool (tuning on real scans)
 
