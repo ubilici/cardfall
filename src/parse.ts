@@ -141,6 +141,53 @@ function isDigitish(s: string): boolean {
   return digits >= 1 && digits / s.length >= 0.5;
 }
 
+/**
+ * OCR often garbles the tiny language code ("EN" → "BN", "8N", "85", "EM"). Directly after a set code we
+ * accept such look-alikes as English.
+ */
+function fuzzyLang(text: string): string | undefined {
+  const up = text.toUpperCase();
+  if (up in PRINTED_LANGS && up.length === 2) return up;
+  if (/^[E8B3F][NMH5]$/.test(up)) return 'EN';
+  return undefined;
+}
+
+const isSetLike = (t: Token) => t.alnum && t.text.length >= 3 && t.text.length <= 5 && /[A-Za-z]/.test(t.text);
+
+/**
+ * Set code when no language code was read: scores 3–5 character tokens. The set code starts its line
+ * in the modern frame and is followed by the separator (• / ★, often read as * or +) or the language.
+ * Exact known sets beat OCR-corrected look-alikes; tokens further right (artist name) lose.
+ */
+function findSetIndex(tokens: Token[], used: Set<number>, knownSets?: Set<string>): number {
+  let best = -1,
+    bestScore = 0;
+  tokens.forEach((t, i) => {
+    if (used.has(i) || !isSetLike(t)) return;
+    const up = t.text.toUpperCase();
+    let score = 0;
+    if (knownSets?.size) {
+      if (knownSets.has(up.toLowerCase())) score += 3;
+      else if (setCodeVariants(up, 1).some((v) => knownSets.has(v.toLowerCase()))) score += 1;
+      else return;
+    }
+    const lineTokens = tokens.map((x, j) => ({ x, j })).filter(({ x }) => x.line === t.line);
+    const pos = lineTokens.filter(({ x }) => x.alnum).findIndex(({ j }) => j === i);
+    if (pos === 0) score += 3;
+    else score -= Math.min(3, pos);
+    const next = tokens[i + 1];
+    if (next && next.line === t.line && (!next.alnum || fuzzyLang(next.text) || /^[eEoO]$/.test(next.text))) score += 2;
+    if (t.line === tokens[tokens.length - 1].line) score += 1;
+    // Without a set list only a clearly positioned token counts.
+    if (!knownSets?.size && score < 5) return;
+    if (score > bestScore) {
+      bestScore = score;
+      best = i;
+    }
+  });
+  return bestScore >= 3 ? best : -1;
+}
+
 function findLangIndex(tokens: Token[]): number {
   // Prefer the last language-looking token that has a plausible set code before it.
   for (let k = tokens.length - 1; k >= 1; k--) {
@@ -209,6 +256,30 @@ export function parseCollectorText(text: string, knownSets?: Set<string>): Parse
       }
     }
   }
+  if (setIdx < 0 && !result.setCode) {
+    setIdx = findSetIndex(tokens, used, knownSets);
+    if (setIdx >= 0) {
+      // Language + separator right after the set code, tolerating OCR look-alikes.
+      const between: string[] = [];
+      for (let k = setIdx + 1; k < tokens.length && tokens[k].line === tokens[setIdx].line && k <= setIdx + 3; k++) {
+        const t = tokens[k];
+        const lang = t.alnum ? fuzzyLang(t.text) : undefined;
+        if (lang) {
+          result.lang = lang;
+          used.add(k);
+          break;
+        }
+        if (t.alnum && !/^[eEoO]$/.test(t.text)) break;
+        between.push(t.text);
+      }
+      const sep = between.join('');
+      if (sep && result.lang) {
+        result.separator = sep;
+        if (FOIL_SEPARATORS.test(sep)) result.foil = true;
+        else if (NONFOIL_SEPARATORS.test(sep)) result.foil = false;
+      }
+    }
+  }
   if (setIdx >= 0) {
     used.add(setIdx);
     result.setCode ??= tokens[setIdx].text.toUpperCase();
@@ -237,7 +308,7 @@ export function parseCollectorText(text: string, knownSets?: Set<string>): Parse
       const neighbours = [tokens[i - 1], tokens[i + 1]].filter((n) => n && n.line === t.line);
       if (neighbours.some((n) => n.alnum && n.text.length === 1 && RARITIES.has(n.text.toUpperCase()))) score += 2;
       if (setIdx >= 0 && t.line < tokens[setIdx].line) score += 1; // number line is above set line
-      if (setIdx >= 0 && t.line === tokens[setIdx].line && i > setIdx) score -= 3; // that's the artist area
+      if (setIdx >= 0 && t.line === tokens[setIdx].line && i > setIdx) return; // artist area / garbled language code
       if (score > bestScore) {
         bestScore = score;
         best = i;
@@ -270,19 +341,6 @@ export function parseCollectorText(text: string, knownSets?: Set<string>): Parse
       const t = tokens[i];
       if (t && t.line === line && t.alnum && t.text.length === 1 && RARITIES.has(t.text.toUpperCase())) {
         result.rarity = t.text.toUpperCase();
-        break;
-      }
-    }
-  }
-
-  // --- Fallback set code: any 3–4 char token that is a known set ----------------------
-  if (!result.setCode && knownSets?.size) {
-    for (let i = tokens.length - 1; i >= 0; i--) {
-      const t = tokens[i];
-      if (!t.alnum || used.has(i) || t.text.length < 3 || t.text.length > 4 || !/[A-Za-z]/.test(t.text)) continue;
-      const up = t.text.toUpperCase();
-      if (setCodeVariants(up, 1).some((v) => knownSets.has(v.toLowerCase()))) {
-        result.setCode = up;
         break;
       }
     }

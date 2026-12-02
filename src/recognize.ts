@@ -177,7 +177,9 @@ export function separatorFromShape(img: GrayImage, ocr: OcrResult, p: ParsedColl
   const si = words.findIndex((w) => w.text.toUpperCase().startsWith(setUp));
   if (si < 0) return { note: 'separator: set word not found' };
   const sw = words[si];
-  const lw = words.slice(si + 1).find((w) => w.line === sw.line && w.text.toUpperCase().includes(p.lang!));
+  // The language word is the next word with letters/digits after the set code (OCR may garble it:
+  // "EN" → "BN", "85"); pure symbol words in between are the separator itself.
+  const lw = words.slice(si + 1).find((w) => w.line === sw.line && /[A-Za-z0-9]/.test(w.text));
   if (!lw) return { note: 'separator: glued to set code, not measurable' };
   const textH = sw.bbox.y1 - sw.bbox.y0;
   const blob = largestBlob(img, sw.bbox.x1 + 2, Math.min(sw.bbox.y0, lw.bbox.y0) - 2, lw.bbox.x0 - 2, Math.max(sw.bbox.y1, lw.bbox.y1) + 2, textH);
@@ -317,7 +319,8 @@ export async function recognize(cap: Capture, opts: { detectFoil?: boolean } = {
     // Nothing readable anywhere: most likely no card in the zone (stack removed, a hand, …).
     // Real cards give a confident title (~90) even when the collector line fails.
     const markIfEmpty = () => {
-      const noParse = !rec.parsed.setCandidates.length && !rec.parsed.numberCandidates.length;
+      // A stray digit read from a textured surface does not make it a card.
+      const noParse = !rec.parsed.setCandidates.length && (!rec.parsed.numberCandidates.length || Math.max(0, ...rec.ocr.collector.map((o) => o.confidence)) < 40);
       const collectorConf = Math.max(0, ...rec.ocr.collector.map((o) => o.confidence));
       const collectorText = rec.ocr.collector.some((o) => /[A-Za-z0-9]{3,}/.test(o.text));
       const titleWeak = tr.confidence < 45 || query.replace(/[^A-Za-z]/g, '').length < 3;

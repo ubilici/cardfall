@@ -59,7 +59,10 @@ export function saveSettings(s: Settings) {
  * Default regions on an M15+ frame card (63×88 mm), in normalised card coordinates.
  * Collector info: two lines in the bottom-left border ("0123 R" / "SET • EN ✎ Artist").
  */
-export const DEFAULT_COLLECTOR_ROI: CardRect = { u0: 0.035, v0: 0.928, u1: 0.5, v1: 0.99 };
+export const DEFAULT_COLLECTOR_ROI: CardRect = { u0: 0.035, v0: 0.912, u1: 0.5, v1: 0.985 };
+/** Earlier default: too tight at the top — a card landing ~1 mm off cut the number line in half. */
+const OLD_COLLECTOR_ROI: CardRect = { u0: 0.035, v0: 0.928, u1: 0.5, v1: 0.99 };
+const sameRect = (a: CardRect, b: CardRect) => a.u0 === b.u0 && a.v0 === b.v0 && a.u1 === b.u1 && a.v1 === b.v1;
 export const DEFAULT_TITLE_ROI: CardRect = { u0: 0.07, v0: 0.045, u1: 0.74, v1: 0.105 };
 
 export interface Calibration {
@@ -79,7 +82,10 @@ const CAL_KEY = 'cardfall.calibration.v1';
 export function loadCalibration(): Calibration | null {
   try {
     const c = JSON.parse(localStorage.getItem(CAL_KEY) ?? 'null') as Calibration | null;
-    return c?.version === 1 && c.corners?.length === 4 ? c : null;
+    if (!(c?.version === 1 && c.corners?.length === 4)) return null;
+    // Calibrations that kept the old default read region move to the new one (user-adjusted ones stay).
+    if (c.collectorRoi && sameRect(c.collectorRoi, OLD_COLLECTOR_ROI)) c.collectorRoi = { ...DEFAULT_COLLECTOR_ROI };
+    return c;
   } catch {
     return null;
   }

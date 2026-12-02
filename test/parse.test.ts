@@ -114,3 +114,31 @@ describe('glued OCR output', () => {
     expect(p.setCandidates).toContain('dom');
   });
 });
+
+describe('real Card Slinger OCR output', () => {
+  const KNOWN = new Set(['acr', 'tle', 'dom', 'woe', 'mom']);
+  it('keeps the set code at the line start, not an artist look-alike ("tie" → TLE)', () => {
+    // First line half cut off; "EN" read as "8".
+    const p = parseCollectorText('w vswr                            -\nACR * 8 tie fonse', KNOWN);
+    expect(p.setCandidates[0]).toBe('acr');
+    // the "8" after the set code is not a collector number
+    expect(p.numberCandidates).toEqual([]);
+  });
+  it('reads "BN" right after the set code as EN', () => {
+    const p = parseCollectorText('/ 0297                       h\n     ACR BN Ke Souss', KNOWN);
+    expect(p.setCandidates[0]).toBe('acr');
+    expect(p.collectorNumber).toBe('297');
+    expect(p.lang).toBe('EN');
+  });
+  it('reads "85" as EN and "*" as an (unknown) separator', () => {
+    const p = parseCollectorText('a 0297                        N\nACR * 85 me Sons', KNOWN);
+    expect(p.setCandidates[0]).toBe('acr');
+    expect(p.collectorNumber).toBe('297');
+    expect(p.lang).toBe('EN');
+    expect(p.foil).toBeUndefined();
+  });
+  it('finds nothing on a carpet', () => {
+    const p = parseCollectorText('ERAS', KNOWN);
+    expect(p.setCandidates).toEqual([]);
+  });
+});

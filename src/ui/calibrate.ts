@@ -413,7 +413,7 @@ export class CalibrationView {
           ? 'Press Auto to find the card, or tap its top-left corner (title side = top).'
           : `Tap the card's ${LABELS[n].toLowerCase()} corner (${n + 1}/4). Top = title side.`
         : geom
-          ? 'Drag points to fine-tune (half speed). Blue box = set code & number, pink = title.'
+          ? 'Drag points to fine-tune.'
           : 'Corners must form a convex card shape in order TL → TR → BR → BL. Reset and try again.';
     this.saveBtn.disabled = !geom;
     this.flipBtn.hidden = n !== 4;
