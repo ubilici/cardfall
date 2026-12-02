@@ -65,7 +65,8 @@ Card Kingdom shows `—`.
 npm install
 npm run dev            # http://localhost:5173 (camera works on localhost)
 HTTPS=1 npm run dev    # https://<your-lan-ip>:5173 for a phone on the same Wi-Fi (accept the self-signed cert)
-npm test               # parser unit tests
+npm test               # unit tests (Vitest)
+npm run test:e2e       # build + end-to-end tests (Playwright, fake camera feed, mocked Scryfall)
 npm run build          # → dist/
 ```
 

@@ -3,3 +3,6 @@ dist
 public/tesseract
 *.local
 .DS_Store
+e2e/.cache
+test-results
+playwright-report

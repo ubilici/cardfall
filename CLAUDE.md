@@ -10,5 +10,6 @@
 - Workflow agreed with the user: commit finished work, push the working branch, then fast-forward `main`
   (Pages deploys from `main`). Verify the deploy run afterwards.
 - Real-card tuning uses debug exports + `npm run replay -- <export.json>` (see README, "Replay tool").
-- Tests: `npm test` (Vitest). The camera pipeline is checked end-to-end with a fake camera feed in headless
-  Chromium; Scryfall/MTGJSON are not reachable from the dev container, so mock them in such tests.
+- Tests: `npm test` (Vitest, `test/`) and `npm run test:e2e` (Playwright, `e2e/`: synthetic camera feeds built
+  in `e2e/scene.ts`, Scryfall mocked in `e2e/helpers.ts`). CI runs both; a red e2e run blocks the Pages deploy.
+  `@playwright/test` is pinned to the Chromium preinstalled in the dev container (1.63.0).

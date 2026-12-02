@@ -21,6 +21,17 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: End-to-end tests (fake camera, mocked Scryfall)
+        run: |
+          sudo apt-get install -y --no-install-recommends fonts-dejavu-core
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: test-results/
+          retention-days: 7
 
   ck-prices:
     # Validates the Card Kingdom extract against live MTGJSON data when the script changes.
