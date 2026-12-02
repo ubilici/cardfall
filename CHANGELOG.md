@@ -1,0 +1,75 @@
+# Changelog
+
+All notable changes to Cardfall. Versioning follows [Semantic Versioning](https://semver.org/); until 1.0,
+**minor** versions add features and **patch** versions fix bugs or tune behaviour.
+Versions before 0.5.1 were assigned retroactively from the commit history.
+
+## [0.5.1] — 2026-12-02
+
+### Fixed
+- Camera stalled after closing the inventory (or another panel): the browser paused the covered video and
+  motion detection stopped. The video is resumed (or the camera reopened) and the motion loop has a watchdog.
+- Top and bottom bars are opaque; the camera picture sits between them instead of under a hazy gradient.
+- Calibration *Details* no longer opens by itself after Auto or the fourth corner; shorter hint text.
+- From the first real Card Slinger session: the collector read region has more room at the top (calibrations on
+  the old default migrate); the set code is found at the start of its line instead of from an artist-name
+  look-alike; garbled language codes (`BN`, `85` for `EN`) are accepted; numbers after the set code are never the
+  collector number; the foil separator is measured even when `EN` is misread; a stray digit on an empty zone is
+  no longer taken for a card.
+
+### Docs
+- Everything committed is in English; README with badges and screenshots; changelog.
+
+## [0.5.0] — 2026-12-02
+
+### Added
+- **Auto** corner detection in calibration (title side chosen by reading the collector line both ways) and
+  **Flip 180°**.
+- Card Kingdom **buylist** prices: "buys $x" in the review window and card sheet, CK buylist total per inventory
+  tab, column in the for-sale CSV.
+- End-to-end test suite (Playwright, synthetic camera feeds, mocked Scryfall) in CI; a red run blocks deploys.
+
+## [0.4.0] — 2026-12-02
+
+### Added
+- JSON backup and restore (merge or replace), persistent-storage request, backup reminder.
+- Collection CSV import (Moxfield, ManaBox, Archidekt, Cardfall).
+- Top 10 most valuable cards per site.
+- One-tap switch to The List (`plst`) printing in the review editor.
+- Undo any scan from the scan log; note when Card Kingdom data is stale.
+- Offline support (service worker, versioned OCR assets).
+- Replay tool for debug exports (`replay.html`, `npm run replay`); debug exports include the device setup.
+
+## [0.3.0] — 2026-12-02
+
+### Added
+- Snapshot effects (flash, shutter blades), card pop-in, animated holographic foil shimmer.
+- Price sounds synthesised with Web Audio (coin / cash register / jackpot / blip), sound settings.
+- Card flies into the inventory counter; count and per-site totals tick up.
+- New app icon.
+
+## [0.2.1] — 2026-12-02
+
+### Fixed
+- Non-foil cards were counted as foil: only a clearly star-shaped separator counts now; option to turn foil
+  detection off; finish can be changed in the card sheet.
+- No text selection or long-press menus outside form fields.
+
+### Changed
+- Minimal inventory screen (search, status tabs, list; exports in a menu).
+
+## [0.2.0] — 2026-12-02
+
+### Added
+- Inventory with per-copy status (keep / for sale / in deck) and asking prices.
+- Per-site totals in native currencies (Cardmarket EUR, TCGplayer USD, Card Kingdom USD), daily price refresh.
+- Card Kingdom prices from MTGJSON, refreshed daily by the Pages workflow.
+- CSV exports (Moxfield, Archidekt, ManaBox, for-sale list).
+
+## [0.1.0] — 2026-12-02
+
+### Added
+- Calibration (tap corners), read-quality indicator, motion detection with automatic capture.
+- Collector-line OCR (Tesseract, self-hosted), set code / number parser, Scryfall lookup, title fallback and
+  printing picker, foil detection from the separator shape.
+- Review window with edit panel, scan log with debug export, GitHub Pages deployment.

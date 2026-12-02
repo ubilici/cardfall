@@ -11,6 +11,9 @@
   environment paths. Scan the staged diff before every commit.
 - Workflow agreed with the user: commit finished work, push the working branch, then fast-forward `main`
   (Pages deploys from `main`). Verify the deploy run afterwards.
+- **Versioning** (the user delegated it): bump `package.json` with `npm version <x.y.z> --no-git-tag-version` when
+  it makes sense — until 1.0, **minor** for new features, **patch** for fixes/tuning — and add an entry to
+  `CHANGELOG.md` in the same commit. 1.0 is the user's call (not before real-card tuning is done).
 - Real-card tuning uses debug exports + `npm run replay -- <export.json>` (see README, "Replay tool").
 - Tests: `npm test` (Vitest, `test/`) and `npm run test:e2e` (Playwright, `e2e/`: synthetic camera feeds built
   in `e2e/scene.ts`, Scryfall mocked in `e2e/helpers.ts`). CI runs both; a red e2e run blocks the Pages deploy.

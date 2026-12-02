@@ -19,7 +19,7 @@
 [![Scryfall](https://img.shields.io/badge/data-Scryfall-8a5cf6)](https://scryfall.com/docs/api)
 [![MTGJSON](https://img.shields.io/badge/prices-MTGJSON-f59e0b)](https://mtgjson.com/)
 
-[**Open the app**](https://ubilici.github.io/cardfall/) · [Spec](SPEC.md) · [Replay tool](https://ubilici.github.io/cardfall/replay.html) · [Plan](docs/plan.md)
+[**Open the app**](https://ubilici.github.io/cardfall/) · [Spec](SPEC.md) · [Changelog](CHANGELOG.md) · [Replay tool](https://ubilici.github.io/cardfall/replay.html) · [Plan](docs/plan.md)
 
 <img src="docs/images/calibration.jpg" width="250" alt="Calibration with Auto corner detection">&nbsp;
 <img src="docs/images/review.jpg" width="250" alt="Review window with a foil card">&nbsp;
