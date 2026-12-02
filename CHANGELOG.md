@@ -4,6 +4,19 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history.
 
+## [0.6.0] — 2026-12-02
+
+### Added
+- On a computer the start screen says Cardfall is a phone app and shows a QR code of the page to open it on the
+  phone (*Continue on this computer anyway* skips it for good).
+- In iPhone/iPad Safari the start screen first explains *Add to Home Screen* (full screen, no browser bars);
+  *Continue in the browser* skips it. Not shown in the installed app.
+
+### Changed
+- Top-bar buttons use one set of matching line icons (torch, calibrate, scan log, settings) instead of emoji.
+- Top and bottom bars are fixed to the screen edges with an opaque background, so iOS Safari tints its status
+  bar area from them instead of blurring the content beneath.
+
 ## [0.5.3] — 2026-12-02
 
 ### Changed

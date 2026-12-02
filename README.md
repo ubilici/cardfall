@@ -103,6 +103,8 @@ thresholds — which needs debug exports from real sessions (see
 - Installable PWA; a service worker caches the app and the OCR engine so the installed app opens and reads
   cards offline (Scryfall lookups and prices still need the network). The page is network-first, so new
   deploys arrive on the next load.
+- Phone first: on a computer the start screen says so and shows a QR code of the page (can be skipped); in
+  iPhone/iPad Safari it first explains *Add to Home Screen*, where the app runs full screen without browser bars.
 - Respects *reduce motion*; no text selection / long-press menus outside form fields.
 
 ### 💵 Card Kingdom prices

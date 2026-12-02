@@ -1,7 +1,7 @@
 {
   "name": "cardfall",
   "private": true,
-  "version": "0.5.3",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "predev": "node scripts/copy-ocr-assets.mjs",
@@ -16,6 +16,7 @@
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",
     "idb-keyval": "^6.3.0",
+    "qrcode-generator": "^2.0.4",
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {

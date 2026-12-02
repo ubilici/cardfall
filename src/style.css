@@ -87,11 +87,23 @@ button.big {
   font-size: 18px;
 }
 button.icon {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   padding: 0;
   font-size: 19px;
   background: var(--panel-2);
+  display: inline-grid;
+  place-items: center;
+}
+/* Line icons (top bar): one stroke style, drawn in the button's text colour. */
+button.icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 button.icon.on {
   background: var(--ok);
@@ -130,18 +142,20 @@ select {
 
 /* ---- stage ---------------------------------------------------------------------- */
 
-/* Solid bars top and bottom, camera in between (nothing hazy drawn over the picture). */
+/* Solid bars fixed to the top and bottom edges, camera in between (nothing hazy drawn over the
+   picture). Fixed, opaque edge bars also let iOS Safari tint its status bar / toolbar areas with their
+   colour instead of blurring the content under them. --top-h / --bottom-h are measured in main.ts. */
 #app {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 #stage {
-  position: relative;
-  grid-row: 2;
-  min-height: 0;
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--top-h, 64px);
+  bottom: var(--bottom-h, 76px);
   background: #000;
   overflow: hidden;
 }
@@ -163,8 +177,10 @@ select {
 }
 
 #topbar {
-  position: relative;
-  grid-row: 1;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
   padding: calc(env(safe-area-inset-top) + 8px) 10px 8px;
   display: flex;
   flex-wrap: wrap;
@@ -229,8 +245,10 @@ select {
 }
 
 #bottombar {
-  position: relative;
-  grid-row: 3;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
   padding: 10px 12px calc(env(safe-area-inset-bottom) + 10px);
   display: flex;
   gap: 10px;
@@ -1325,4 +1343,56 @@ button.wide {
   margin-top: 4px;
   font-size: 10px;
   opacity: 0.7;
+}
+
+/* ---- start-screen gate (desktop / add to Home Screen) ---------------------------------- */
+
+#gate {
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+#gate p {
+  margin: 0;
+}
+.gate-title {
+  font-size: 19px;
+  font-weight: 700;
+}
+.gate-qr {
+  width: 200px;
+  height: 200px;
+  margin: 8px 0 0;
+  padding: 10px;
+  background: #fff;
+  border-radius: 12px;
+}
+.gate-qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.gate-url {
+  font-size: 13px;
+  color: var(--accent);
+  word-break: break-all;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.gate-steps {
+  text-align: left;
+  margin: 4px 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+button.link {
+  background: none;
+  border: none;
+  color: var(--accent);
+  text-decoration: underline;
+  margin-top: 6px;
 }

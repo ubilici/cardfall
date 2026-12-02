@@ -13,6 +13,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4173/',
     viewport: { width: 390, height: 844 },
+    // A phone browser: desktops and iPhone Safari get a start-screen gate first (see e2e/gate.spec.ts).
+    userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
     permissions: ['camera'],
     trace: 'off',
   },

@@ -12,6 +12,7 @@ import { addEntry, allEntries, entryFromRecognition, loadSession, removeEntry, s
 import { aspectMismatch, loadCalibration, loadSettings, saveCalibration, type Calibration } from './store';
 import { CalibrationView } from './ui/calibrate';
 import { creditLine } from './ui/credit';
+import { detectDevice, gateFor, isStandalone, showGate } from './ui/gate';
 import { $, toast } from './ui/dom';
 import { bump, flyTo, shutter, tickNumber } from './ui/fx';
 import { LogView } from './ui/log';
@@ -399,6 +400,22 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 }
 
 $('#start-credit').append(creditLine());
+{
+  const gate = gateFor(detectDevice(), isStandalone());
+  if (gate) showGate($('#gate'), $('#start-main'), gate);
+}
+// Bars are fixed to the screen edges (iOS Safari tints its status/toolbar areas from them instead of
+// blurring); the camera stage fills the space between, so it tracks their measured heights.
+{
+  const app = $('#app');
+  const sync = () => {
+    app.style.setProperty('--top-h', `${$('#topbar').offsetHeight}px`);
+    app.style.setProperty('--bottom-h', `${$('#bottombar').offsetHeight}px`);
+  };
+  new ResizeObserver(sync).observe($('#topbar'));
+  new ResizeObserver(sync).observe($('#bottombar'));
+  sync();
+}
 
 void loadSession();
 void loadInventory().then(() => {
