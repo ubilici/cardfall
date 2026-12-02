@@ -134,6 +134,8 @@ export interface Recognition {
   log: string[];
   ms: number;
   error?: string;
+  /** No text at all: probably no card in the zone. Logged, but no review window. */
+  empty?: boolean;
 }
 
 /** Picks the finish: the read foil flag where the printing allows it. */
@@ -280,6 +282,12 @@ export async function recognize(cap: Capture): Promise<Recognition> {
     log.push(`Title OCR ${tr.ms} ms, conf ${Math.round(tr.confidence)}: ${JSON.stringify(tr.text)} → "${query}"`);
     if (query.replace(/[^A-Za-z]/g, '').length < 3) {
       log.push('Title too short to search.');
+      // Nothing readable anywhere: most likely no card in the zone (stack removed, hand, …).
+      const collectorText = rec.ocr.collector.some((o) => /[A-Za-z0-9]{3,}/.test(o.text));
+      if (!collectorText && !rec.parsed.setCandidates.length && !rec.parsed.numberCandidates.length) {
+        rec.empty = true;
+        log.push('No card text found — probably an empty zone.');
+      }
       rec.ms = Math.round(performance.now() - t0);
       return rec;
     }

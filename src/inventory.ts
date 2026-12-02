@@ -1,0 +1,275 @@
+// Inventory: one item per (printing, finish, condition); each physical copy has its own status.
+// Stored in IndexedDB, mirrored in memory (collections of a few thousand items filter instantly).
+
+import { createStore, del, entries as idbEntries, set } from 'idb-keyval';
+import { cardColors, cardImage, type Finish, type ScryCard } from './scryfall';
+
+export type Condition = 'NM' | 'LP' | 'MP' | 'HP' | 'DMG';
+export type CopyStatus = 'keep' | 'sale' | 'deck';
+export type Currency = 'EUR' | 'USD';
+export type Site = 'cardmarket' | 'tcgplayer' | 'cardkingdom';
+
+export const CONDITIONS: Condition[] = ['NM', 'LP', 'MP', 'HP', 'DMG'];
+export const STATUSES: CopyStatus[] = ['keep', 'sale', 'deck'];
+export const STATUS_LABEL: Record<CopyStatus, string> = { keep: 'Keep', sale: 'For sale', deck: 'In deck' };
+export const SITES: { id: Site; name: string; currency: Currency }[] = [
+  { id: 'cardmarket', name: 'Cardmarket', currency: 'EUR' },
+  { id: 'tcgplayer', name: 'TCGplayer', currency: 'USD' },
+  { id: 'cardkingdom', name: 'Card Kingdom', currency: 'USD' },
+];
+
+export interface Copy {
+  id: string;
+  status: CopyStatus;
+  askPrice?: number;
+  askCurrency?: Currency;
+  addedAt: string;
+}
+
+/** NM prices per site for this item's finish (null = no price). */
+export type SitePrices = Record<Site, number | null>;
+
+export interface InventoryItem {
+  key: string;
+  scryfallId: string;
+  name: string;
+  set: string;
+  setName: string;
+  number: string;
+  rarity: string;
+  colors: string[];
+  typeLine: string;
+  image?: string;
+  finish: Finish;
+  condition: Condition;
+  copies: Copy[];
+  addedAt: string;
+  updatedAt: string;
+  prices: SitePrices;
+  pricesUpdatedAt?: string;
+}
+
+export const itemKey = (scryfallId: string, finish: Finish, condition: Condition) => `${scryfallId}|${finish}|${condition}`;
+
+const num = (v: string | null | undefined) => (v == null || v === '' ? null : Number(v));
+
+/** Scryfall NM prices for a finish (Card Kingdom comes from MTGJSON, merged separately). */
+export function scryfallPrices(card: ScryCard, finish: Finish): Pick<SitePrices, 'cardmarket' | 'tcgplayer'> {
+  const p = card.prices;
+  if (finish === 'foil') return { cardmarket: num(p.eur_foil), tcgplayer: num(p.usd_foil) };
+  if (finish === 'etched') return { cardmarket: num(p.eur_etched), tcgplayer: num(p.usd_etched) };
+  return { cardmarket: num(p.eur), tcgplayer: num(p.usd) };
+}
+
+const store = createStore('cardfall-inventory', 'items');
+let items = new Map<string, InventoryItem>();
+const listeners = new Set<() => void>();
+const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+function emit() {
+  listeners.forEach((l) => l());
+}
+
+export function onInventoryChange(fn: () => void) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export async function loadInventory() {
+  const all = (await idbEntries(store)) as [string, InventoryItem][];
+  items = new Map(all.map(([k, v]) => [k, v]));
+  emit();
+}
+
+function save(item: InventoryItem) {
+  item.updatedAt = new Date().toISOString();
+  if (item.copies.length === 0) {
+    items.delete(item.key);
+    del(item.key, store).catch((e) => console.warn('inventory delete failed', e));
+  } else {
+    items.set(item.key, item);
+    set(item.key, item, store).catch((e) => console.warn('inventory save failed', e));
+  }
+}
+
+export function allItems(): InventoryItem[] {
+  return [...items.values()];
+}
+
+export function getItem(key: string) {
+  return items.get(key);
+}
+
+export interface AddOptions {
+  finish: Finish;
+  condition?: Condition;
+  status?: CopyStatus;
+  ckPrice?: number | null;
+}
+
+/** Adds one copy; returns a handle for undo. */
+export function addCopy(card: ScryCard, o: AddOptions): { key: string; copyId: string } {
+  const condition = o.condition ?? 'NM';
+  const key = itemKey(card.id, o.finish, condition);
+  const now = new Date().toISOString();
+  const existing = items.get(key);
+  const item: InventoryItem = existing ?? {
+    key,
+    scryfallId: card.id,
+    name: card.name,
+    set: card.set,
+    setName: card.set_name,
+    number: card.collector_number,
+    rarity: card.rarity,
+    colors: cardColors(card),
+    typeLine: card.type_line ?? '',
+    image: cardImage(card, 'small'),
+    finish: o.finish,
+    condition,
+    copies: [],
+    addedAt: now,
+    updatedAt: now,
+    prices: { ...scryfallPrices(card, o.finish), cardkingdom: o.ckPrice ?? null },
+    pricesUpdatedAt: now,
+  };
+  if (existing) {
+    item.prices = { ...item.prices, ...scryfallPrices(card, o.finish), cardkingdom: o.ckPrice ?? item.prices.cardkingdom };
+    item.pricesUpdatedAt = now;
+  }
+  const copy: Copy = { id: newId(), status: o.status ?? 'keep', addedAt: now };
+  item.copies = [...item.copies, copy];
+  save(item);
+  emit();
+  return { key, copyId: copy.id };
+}
+
+/** Adds another copy to an existing entry (same printing, finish, condition). */
+export function addCopyLike(key: string, status: CopyStatus = 'keep') {
+  const item = items.get(key);
+  if (!item) return;
+  save({ ...item, copies: [...item.copies, { id: newId(), status, addedAt: new Date().toISOString() }] });
+  emit();
+}
+
+export function removeCopy(key: string, copyId: string) {
+  const item = items.get(key);
+  if (!item) return;
+  save({ ...item, copies: item.copies.filter((c) => c.id !== copyId) });
+  emit();
+}
+
+export function updateCopy(key: string, copyId: string, patch: Partial<Copy>) {
+  const item = items.get(key);
+  if (!item) return;
+  save({ ...item, copies: item.copies.map((c) => (c.id === copyId ? { ...c, ...patch } : c)) });
+  emit();
+}
+
+/** Moves all copies to another condition (merging with an existing item of that condition). */
+export function setCondition(key: string, condition: Condition) {
+  const item = items.get(key);
+  if (!item || item.condition === condition) return;
+  const newKey = itemKey(item.scryfallId, item.finish, condition);
+  const target = items.get(newKey);
+  save({ ...item, copies: [] });
+  save(target ? { ...target, copies: [...target.copies, ...item.copies] } : { ...item, key: newKey, condition });
+  emit();
+}
+
+export function deleteItem(key: string) {
+  const item = items.get(key);
+  if (item) save({ ...item, copies: [] });
+  emit();
+}
+
+/** Applies refreshed prices to every item of a printing. */
+export function updatePrices(scryfallId: string, prices: (finish: Finish) => Partial<SitePrices>) {
+  const now = new Date().toISOString();
+  for (const item of items.values()) {
+    if (item.scryfallId !== scryfallId) continue;
+    save({ ...item, prices: { ...item.prices, ...prices(item.finish) }, pricesUpdatedAt: now });
+  }
+}
+
+export function notifyChanged() {
+  emit();
+}
+
+// ---- queries ------------------------------------------------------------------------
+
+export const statusCount = (item: InventoryItem, s: CopyStatus) => item.copies.filter((c) => c.status === s).length;
+
+export interface Filter {
+  text?: string;
+  /** W U B R G, C = colourless, M = multicolour. Item matches if it matches any selected. */
+  colors?: string[];
+  set?: string;
+  rarity?: string;
+  status?: CopyStatus;
+  priceSite?: Site;
+  minPrice?: number;
+  maxPrice?: number;
+}
+
+export function matches(item: InventoryItem, f: Filter): boolean {
+  if (f.text) {
+    const t = f.text.toLowerCase();
+    if (!item.name.toLowerCase().includes(t) && !item.typeLine.toLowerCase().includes(t)) return false;
+  }
+  if (f.colors?.length) {
+    const ok = f.colors.some((c) => (c === 'C' ? item.colors.length === 0 : c === 'M' ? item.colors.length > 1 : item.colors.includes(c)));
+    if (!ok) return false;
+  }
+  if (f.set && item.set !== f.set.toLowerCase()) return false;
+  if (f.rarity && item.rarity !== f.rarity) return false;
+  if (f.status && !item.copies.some((c) => c.status === f.status)) return false;
+  if (f.minPrice != null || f.maxPrice != null) {
+    const p = item.prices[f.priceSite ?? 'tcgplayer'];
+    if (p == null) return false;
+    if (f.minPrice != null && p < f.minPrice) return false;
+    if (f.maxPrice != null && p > f.maxPrice) return false;
+  }
+  return true;
+}
+
+export interface SiteTotals {
+  site: Site;
+  currency: Currency;
+  total: number;
+  forSale: number;
+  keep: number;
+  inDeck: number;
+  /** Copies without a price on this site. */
+  unpriced: number;
+  top: { item: InventoryItem; price: number }[];
+}
+
+/** Totals per site in that site's own currency — never summed across currencies. */
+export function totals(list: InventoryItem[]): SiteTotals[] {
+  return SITES.map(({ id, currency }) => {
+    const t: SiteTotals = { site: id, currency, total: 0, forSale: 0, keep: 0, inDeck: 0, unpriced: 0, top: [] };
+    const priced: { item: InventoryItem; price: number }[] = [];
+    for (const item of list) {
+      const p = item.prices[id];
+      if (p == null) {
+        t.unpriced += item.copies.length;
+        continue;
+      }
+      priced.push({ item, price: p });
+      for (const c of item.copies) {
+        t.total += p;
+        if (c.status === 'sale') t.forSale += p;
+        else if (c.status === 'keep') t.keep += p;
+        else t.inDeck += p;
+      }
+    }
+    t.top = priced.sort((a, b) => b.price - a.price).slice(0, 10);
+    return t;
+  });
+}
+
+export function formatMoney(v: number | null | undefined, currency: Currency): string {
+  if (v == null) return '—';
+  const s = v.toFixed(2);
+  return currency === 'USD' ? `$${s}` : `${s} €`;
+}

@@ -26,6 +26,8 @@ export interface ScanEntry {
   prices?: { eur: string | null; usd: string | null };
   /** True once the user corrected set/number/foil/printing. */
   edited: boolean;
+  /** Inventory copy created from this scan (for undo). */
+  inventory?: { key: string; copyId: string };
   thumb: string;
   crops: Recognition['crops'];
   ocr: { collector: { pass: string; text: string; confidence: number }[]; title?: string; titleQuery?: string };

@@ -33,8 +33,11 @@ export interface ScryCard {
   rarity: string;
   finishes: string[];
   prices: Prices;
+  colors?: string[];
+  color_identity?: string[];
+  type_line?: string;
   image_uris?: ImageUris;
-  card_faces?: { name: string; image_uris?: ImageUris }[];
+  card_faces?: { name: string; image_uris?: ImageUris; colors?: string[] }[];
   released_at: string;
   scryfall_uri: string;
 }
@@ -43,12 +46,17 @@ let lastRequest = 0;
 let chain: Promise<unknown> = Promise.resolve();
 
 /** Serialises requests with Scryfall-friendly spacing. Resolves to null on 404. */
-function request<T>(path: string, signal?: AbortSignal): Promise<T | null> {
+function request<T>(path: string, body?: unknown): Promise<T | null> {
   const run = async (): Promise<T | null> => {
     const wait = lastRequest + MIN_SPACING_MS - performance.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     lastRequest = performance.now();
-    const res = await fetch(API + path, { headers: { Accept: 'application/json' }, signal });
+    const res = await fetch(
+      API + path,
+      body === undefined
+        ? { headers: { Accept: 'application/json' } }
+        : { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+    );
     if (res.status === 404) return null;
     if (res.status === 429) throw new Error('Scryfall rate limit hit (429)');
     if (!res.ok) throw new Error(`Scryfall ${res.status} for ${path}`);
@@ -90,6 +98,22 @@ export async function printsOf(name: string): Promise<ScryCard[]> {
   const q = new URLSearchParams({ q: `!"${name}" game:paper`, unique: 'prints', order: 'released', dir: 'desc' });
   const list = await request<List<ScryCard>>(`/cards/search?${q}`);
   return list?.data ?? [];
+}
+
+/** Up to 75 cards per call by Scryfall id (used for the daily price refresh). */
+export async function cardsByIds(ids: string[]): Promise<ScryCard[]> {
+  const out: ScryCard[] = [];
+  for (let i = 0; i < ids.length; i += 75) {
+    const res = await request<{ data: ScryCard[] }>('/cards/collection', { identifiers: ids.slice(i, i + 75).map((id) => ({ id })) });
+    out.push(...(res?.data ?? []));
+  }
+  return out;
+}
+
+/** Colours of a card, falling back to the faces of double-faced cards. */
+export function cardColors(card: ScryCard): string[] {
+  if (card.colors) return card.colors;
+  return [...new Set((card.card_faces ?? []).flatMap((f) => f.colors ?? []))];
 }
 
 const SETS_KEY = 'cardfall.sets.v1';

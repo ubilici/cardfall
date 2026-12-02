@@ -1,0 +1,72 @@
+// Prices: Scryfall (Cardmarket EUR, TCGplayer USD) + Card Kingdom USD from the daily MTGJSON extract
+// published next to the app (prices/ck/<first hex char of scryfall id>.json). Refreshed ≤ once a day.
+
+import { allItems, notifyChanged, scryfallPrices, updatePrices } from './inventory';
+import { cardsByIds, type Finish } from './scryfall';
+
+const CK_BASE = () => new URL(`${import.meta.env.BASE_URL}prices/ck/`, location.href).href;
+const DAY = 24 * 3600 * 1000;
+
+interface CkMeta {
+  date: string;
+  count: number;
+}
+
+type CkShard = Record<string, [number | null, number | null, number | null]>;
+
+let metaPromise: Promise<CkMeta | null> | null = null;
+const shards = new Map<string, Promise<CkShard | null>>();
+
+export function ckMeta(): Promise<CkMeta | null> {
+  metaPromise ??= fetch(CK_BASE() + 'meta.json')
+    .then((r) => (r.ok ? (r.json() as Promise<CkMeta>) : null))
+    .catch(() => null);
+  return metaPromise;
+}
+
+function shard(prefix: string): Promise<CkShard | null> {
+  let p = shards.get(prefix);
+  if (!p) {
+    p = ckMeta().then((m) =>
+      m
+        ? fetch(`${CK_BASE()}${prefix}.json?d=${m.date}`)
+            .then((r) => (r.ok ? (r.json() as Promise<CkShard>) : null))
+            .catch(() => null)
+        : null,
+    );
+    shards.set(prefix, p);
+  }
+  return p;
+}
+
+/** Card Kingdom retail (NM) price in USD for a printing + finish, or null. */
+export async function ckPrice(scryfallId: string, finish: Finish): Promise<number | null> {
+  const s = await shard(scryfallId[0].toLowerCase());
+  const row = s?.[scryfallId];
+  if (!row) return null;
+  return row[finish === 'foil' ? 1 : finish === 'etched' ? 2 : 0] ?? null;
+}
+
+let refreshing: Promise<number> | null = null;
+
+/** Refreshes prices of inventory items older than a day (or all with `force`). Returns updated printing count. */
+export function refreshInventoryPrices(force = false): Promise<number> {
+  refreshing ??= (async () => {
+    const cutoff = Date.now() - DAY;
+    const stale = allItems().filter((i) => force || !i.pricesUpdatedAt || Date.parse(i.pricesUpdatedAt) < cutoff);
+    const ids = [...new Set(stale.map((i) => i.scryfallId))];
+    if (!ids.length) return 0;
+    const cards = await cardsByIds(ids);
+    for (const card of cards) {
+      const ck: Record<Finish, number | null> = {
+        nonfoil: await ckPrice(card.id, 'nonfoil'),
+        foil: await ckPrice(card.id, 'foil'),
+        etched: await ckPrice(card.id, 'etched'),
+      };
+      updatePrices(card.id, (finish) => ({ ...scryfallPrices(card, finish), cardkingdom: ck[finish] }));
+    }
+    notifyChanged();
+    return cards.length;
+  })().finally(() => (refreshing = null));
+  return refreshing;
+}

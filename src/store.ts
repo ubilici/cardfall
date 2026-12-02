@@ -1,4 +1,5 @@
 import type { CardRect, Point, Quad } from './geometry';
+import type { Condition, CopyStatus } from './inventory';
 
 // ---------- Settings ---------------------------------------------------------------------
 
@@ -15,6 +16,9 @@ export interface Settings {
   reviewMs: number;
   /** Show OCR crops / raw text in the review panel. */
   showDebug: boolean;
+  /** Status and condition given to newly scanned copies. */
+  defaultStatus: CopyStatus;
+  defaultCondition: Condition;
 }
 
 const SETTINGS_KEY = 'cardfall.settings.v1';
@@ -25,6 +29,8 @@ export const DEFAULT_SETTINGS: Settings = {
   stableMs: 300,
   reviewMs: 1500,
   showDebug: true,
+  defaultStatus: 'keep',
+  defaultCondition: 'NM',
 };
 
 export function loadSettings(): Settings {

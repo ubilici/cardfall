@@ -5,11 +5,16 @@ import type { Recognition } from '../recognize';
 import { finishFor } from '../recognize';
 import { cardBySetNumber, cardImage, pricesFor, type Finish, type ScryCard } from '../scryfall';
 import { cardSummary, type ScanEntry } from '../session';
+import { ckPrice } from '../prices';
 import { h } from './dom';
 
 export interface ReviewResult {
   entry: ScanEntry;
   removed: boolean;
+  /** Final card + finish (after edits), when one was identified. */
+  card?: ScryCard;
+  finish: Finish;
+  ck: number | null;
 }
 
 const fmt = (v: string | null, cur: '€' | '$') => (v ? (cur === '$' ? `$${v}` : `${v} €`) : '—');
@@ -24,6 +29,9 @@ export class ReviewView {
   private card: ScryCard | undefined;
   private finish: Finish = 'nonfoil';
   private editing = false;
+  /** Card Kingdom prices by "id|finish" (undefined key = not loaded yet). */
+  private ckCache = new Map<string, number | null>();
+  private ckPending = new Set<string>();
   private timer = { start: 0, elapsed: 0, duration: 1500, running: false };
   private raf = 0;
 
@@ -95,7 +103,8 @@ export class ReviewView {
     this.el.hidden = true;
     const r = this.resolve;
     this.resolve = null;
-    r?.({ entry: this.entry, removed });
+    const ck = this.card ? (this.ckCache.get(`${this.card.id}|${this.finish}`) ?? null) : null;
+    r?.({ entry: this.entry, removed, card: this.card, finish: this.finish, ck });
   }
 
   // ---- rendering ------------------------------------------------------------------------
@@ -143,7 +152,7 @@ export class ReviewView {
                 { class: 'prices' },
                 h('div', {}, h('span', { class: 'site' }, 'Cardmarket'), h('b', {}, fmt(prices.eur, '€'))),
                 h('div', {}, h('span', { class: 'site' }, 'TCGplayer'), h('b', {}, fmt(prices.usd, '$'))),
-                h('div', { class: 'muted' }, h('span', { class: 'site' }, 'Card Kingdom'), h('b', {}, 'later')),
+                h('div', {}, h('span', { class: 'site' }, 'Card Kingdom'), h('b', {}, this.ckText(c!))),
               )
             : null,
           this.showDebug ? this.debugView() : null,
@@ -151,6 +160,25 @@ export class ReviewView {
         ),
       ),
     );
+  }
+
+  /** Card Kingdom price from the daily MTGJSON extract; loads lazily and re-renders when it arrives. */
+  private ckText(card: ScryCard): string {
+    const k = `${card.id}|${this.finish}`;
+    if (this.ckCache.has(k)) {
+      const v = this.ckCache.get(k);
+      return v == null ? '—' : `$${v.toFixed(2)}`;
+    }
+    if (!this.ckPending.has(k)) {
+      this.ckPending.add(k);
+      ckPrice(card.id, this.finish).then((v) => {
+        this.ckPending.delete(k);
+        this.ckCache.set(k, v);
+        const typing = this.el.contains(document.activeElement) && document.activeElement?.tagName === 'INPUT';
+        if (this.isOpen && this.card?.id === card.id && !typing) this.render();
+      });
+    }
+    return '…';
   }
 
   private debugView() {

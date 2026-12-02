@@ -26,8 +26,25 @@ Implemented:
 - **Scan log** (☰) — every capture with OCR text, crops, quality and the decision trail.
   **Export debug JSON** to share failing cases.
 
-Not yet: animations, sounds, holo shimmer, inventory (statuses, filters, CSV export), dashboard,
-Card Kingdom prices, offline PWA caching.
+- **Inventory** (tap the card counter) — one entry per printing × finish × condition, each copy with its
+  own status (*Keep* / *For sale* / *In deck*) and an optional asking price in EUR or USD.
+  Search & filters (name/type, colour, set, rarity, status, price range on a chosen site), sorting.
+  New scans get the default status/condition from Settings. Stored in IndexedDB.
+- **Prices & totals** — Cardmarket (EUR) and TCGplayer (USD) from Scryfall, Card Kingdom (USD) from MTGJSON,
+  each in its own currency (never converted or summed across currencies). Per site: total, for sale, keep,
+  in deck, top 10. Prices refresh at most once a day (`/cards/collection`, 75 cards per request).
+- **Export** — collection CSV in Moxfield, Archidekt or ManaBox format, plus a for-sale CSV with asking
+  prices and all three market prices.
+
+Not yet: animations, sounds, holo shimmer, offline PWA caching.
+
+### Card Kingdom prices
+
+Card Kingdom is not in Scryfall. The Pages workflow runs daily (and on every deploy) and executes
+`scripts/fetch-ck-prices.mjs`: it downloads MTGJSON `AllPricesToday` and `csv/cardIdentifiers.csv`, maps
+MTGJSON uuids to Scryfall ids and publishes 16 small shards (`prices/ck/<first hex char>.json`, ~330 KB each)
+next to the app. The app loads only the shard it needs. If the sync fails, the deploy still goes out and
+Card Kingdom shows `—`.
 
 ## Run locally
 

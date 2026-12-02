@@ -1,14 +1,17 @@
 import './style.css';
 import { Camera, FrameGrabber } from './camera';
 import { MotionDetector, type MotionState } from './motion';
+import { addCopy, allItems, loadInventory, onInventoryChange, removeCopy } from './inventory';
 import { initOcr } from './ocr';
+import { refreshInventoryPrices } from './prices';
 import { CardGeometry, captureFrame, recognize, type Capture, type Recognition } from './recognize';
 import { knownSetCodes } from './scryfall';
-import { addEntry, allEntries, entryFromRecognition, loadSession, onSessionChange, removeEntry, updateEntry, type ScanEntry } from './session';
+import { addEntry, allEntries, entryFromRecognition, loadSession, removeEntry, updateEntry, type ScanEntry } from './session';
 import { aspectMismatch, loadCalibration, loadSettings, saveCalibration, type Calibration } from './store';
 import { CalibrationView } from './ui/calibrate';
 import { $, toast } from './ui/dom';
 import { LogView } from './ui/log';
+import { InventoryView } from './ui/inventory';
 import { fitCanvas, strokePoly, VideoMapper } from './ui/overlay';
 import { qualityView } from './ui/quality';
 import { ReviewView } from './ui/review';
@@ -40,7 +43,8 @@ const review = new ReviewView();
 review.showDebug = settings.showDebug;
 const logView = new LogView(() => closePanel());
 const settingsView = new SettingsView(settings, camera, onSettingsChange, () => closePanel());
-document.getElementById('app')!.append(calibView.el, review.el, logView.el, settingsView.el);
+const inventoryView = new InventoryView(() => closePanel());
+document.getElementById('app')!.append(calibView.el, review.el, logView.el, settingsView.el, inventoryView.el);
 
 let ocrStatus = '';
 let processing = 0;
@@ -75,7 +79,7 @@ function updateStatus() {
 motion.onState = updateStatus;
 
 function updateCounter() {
-  const n = allEntries().filter((e) => e.card).length;
+  const n = allItems().reduce((sum, i) => sum + i.copies.length, 0);
   counterEl.textContent = `${n} card${n === 1 ? '' : 's'}`;
 }
 
@@ -123,6 +127,10 @@ async function processQueue() {
       const rec = await recognize(cap);
       const entry = entryFromRecognition(cap.id, cap.thumb, rec);
       addEntry(entry);
+      if (rec.empty) {
+        toast('No card text found — empty zone? (kept in the scan log)');
+        continue;
+      }
       reviewQueue.push({ entry, rec });
       void pumpReview();
     }
@@ -143,10 +151,16 @@ async function pumpReview() {
     const { entry, rec } = reviewQueue.shift()!;
     const res = await review.show(entry, rec, settings.reviewMs);
     if (res.removed) removeEntry(entry.id);
-    else {
-      updateEntry(entry.id, res.entry);
-      if (res.entry.card) showUndo(entry.id);
-    }
+    else if (res.card) {
+      const handle = addCopy(res.card, {
+        finish: res.finish,
+        condition: settings.defaultCondition,
+        status: settings.defaultStatus,
+        ckPrice: res.ck,
+      });
+      updateEntry(entry.id, { ...res.entry, inventory: handle });
+      showUndo(entry.id);
+    } else updateEntry(entry.id, res.entry);
   }
   reviewing = false;
 }
@@ -165,6 +179,8 @@ function showUndo(id: string) {
   undoTimer = window.setTimeout(() => (undoBtn.hidden = true), 6000);
 }
 undoBtn.onclick = () => {
+  const e = allEntries().find((x) => x.id === undoId);
+  if (e?.inventory) removeCopy(e.inventory.key, e.inventory.copyId);
   if (undoId) removeEntry(undoId);
   undoBtn.hidden = true;
   toast('Last card removed');
@@ -232,7 +248,7 @@ function startMotion(resetRef: boolean) {
   updateStatus();
 }
 
-function openPanel(p: LogView | SettingsView) {
+function openPanel(p: LogView | SettingsView | InventoryView) {
   closePanel();
   panelOpen = true;
   motion.pause();
@@ -242,6 +258,7 @@ function openPanel(p: LogView | SettingsView) {
 function closePanel() {
   logView.hide();
   settingsView.hide();
+  inventoryView.hide();
   if (panelOpen && calibView.el.hidden) {
     panelOpen = false;
     if (!review.isOpen) motion.resume();
@@ -261,6 +278,7 @@ async function onSettingsChange(s: typeof settings, cameraChanged: boolean) {
 
 $('#btn-calibrate').onclick = openCalibration;
 $('#btn-log').onclick = () => openPanel(logView);
+counterEl.onclick = () => openPanel(inventoryView);
 $('#btn-settings').onclick = () => openPanel(settingsView);
 $('#btn-scan').onclick = () => {
   if (!geom) return openCalibration();
@@ -308,8 +326,13 @@ $('#btn-start').onclick = async () => {
   }
 };
 
-void loadSession().then(updateCounter);
-onSessionChange(updateCounter);
+void loadSession();
+void loadInventory().then(() => {
+  updateCounter();
+  // Prices are daily: refresh entries older than a day, quietly in the background.
+  refreshInventoryPrices().catch((e) => console.warn('price refresh failed', e));
+});
+onInventoryChange(updateCounter);
 void knownSetCodes();
 initOcr((status, progress) => {
   ocrStatus = status === 'recognizing text' ? '' : progress !== undefined && progress < 1 ? `${status} ${Math.round(progress * 100)}%` : '';

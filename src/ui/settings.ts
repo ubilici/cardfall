@@ -1,4 +1,5 @@
 import { Camera } from '../camera';
+import { CONDITIONS, STATUS_LABEL, STATUSES, type Condition, type CopyStatus } from '../inventory';
 import { saveSettings, type Sensitivity, type Settings } from '../store';
 import { h } from './dom';
 
@@ -94,6 +95,27 @@ export class SettingsView {
             this.show();
           },
         }),
+      ),
+      h('h3', {}, 'New scans'),
+      h(
+        'label',
+        { class: 'field' },
+        'Status of scanned copies',
+        select<CopyStatus>(
+          s.defaultStatus,
+          STATUSES.map((st) => [st, STATUS_LABEL[st]] as [CopyStatus, string]),
+          (v) => update({ defaultStatus: v }),
+        ),
+      ),
+      h(
+        'label',
+        { class: 'field' },
+        'Condition',
+        select<Condition>(
+          s.defaultCondition,
+          CONDITIONS.map((c) => [c, c] as [Condition, string]),
+          (v) => update({ defaultCondition: v }),
+        ),
       ),
       h('h3', {}, 'Review'),
       h(
