@@ -5,6 +5,8 @@
 - **What we're waiting on from the user lives in `docs/beklenenler.md`.** When the user asks what is expected
   from them (e.g. "benden ne bekliyorsun?"), answer item by item from that file: what, in which format, how to
   produce it. Keep it current: tick items the user delivered, add new asks, update the date.
+- **Agreed future work and design notes live in `docs/plan.md`** (e.g. the planned two modes: Card Slinger vs
+  handheld scanning, chosen at startup). Read it before starting new work; add notes the user asks you to keep.
 - The repository is **public**: never commit secrets, personal data (names, e-mails, locations) or
   environment paths. Scan the staged diff before every commit.
 - Workflow agreed with the user: commit finished work, push the working branch, then fast-forward `main`

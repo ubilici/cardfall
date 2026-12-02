@@ -10,10 +10,12 @@ test('tapping the four corners calibrates the scanner', async ({ page }) => {
   await expect(page.locator('.calibrate')).toBeVisible();
   await expect(page.locator('.calib-sheet button.save-btn')).toBeDisabled();
 
-  // 720x1280 video shown with object-fit: contain in a 390x844 viewport.
-  const s = 390 / 720;
-  const oy = (844 - 1280 * s) / 2;
-  for (const c of corners()) await page.mouse.click(c.x * 720 * s, oy + c.y * 1280 * s);
+  // 720x1280 video shown with object-fit: contain inside the camera stage (between the bars).
+  const box = (await page.locator('#stage').boundingBox())!;
+  const s = Math.min(box.width / 720, box.height / 1280);
+  const ox = box.x + (box.width - 720 * s) / 2;
+  const oy = box.y + (box.height - 1280 * s) / 2;
+  for (const c of corners()) await page.mouse.click(ox + c.x * 720 * s, oy + c.y * 1280 * s);
 
   await expect(page.locator('.calib-sheet button.save-btn')).toBeEnabled();
   await expect(page.locator('.mini-q')).toHaveText(/Quality: (Good|OK|Poor)/);

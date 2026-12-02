@@ -49,7 +49,7 @@ export class CalibrationView {
 
   constructor(
     private camera: Camera,
-    stage: HTMLElement,
+    private stage: HTMLElement,
   ) {
     this.mapper = new VideoMapper(camera.video, stage);
     this.canvas = h('canvas', { class: 'calib-canvas' });
@@ -237,7 +237,6 @@ export class CalibrationView {
     } else if (this.corners.length < 4) {
       const p = this.clampVideo(this.mapper.toVideo(e.clientX, e.clientY));
       this.corners.push(p);
-      if (this.corners.length === 4) setTimeout(() => this.setExpanded(true), 600);
       // Allow immediate fine-tuning of the point just placed.
       this.drag = { idx: this.corners.length - 1, start: { x: e.clientX, y: e.clientY }, orig: { ...p }, pointerId: e.pointerId };
       this.canvas.setPointerCapture(e.pointerId);
@@ -325,7 +324,6 @@ export class CalibrationView {
       const [up, down] = await Promise.all([this.orientationScore(quad), this.orientationScore(flipQuad(quad))]);
       this.corners = down > up ? flipQuad(quad) : quad;
       toast(down === up ? 'Card found — check that the title is at the top (Flip 180° if not).' : 'Card found. Drag a corner to fine-tune.', 3000);
-      setTimeout(() => this.setExpanded(true), 300);
     } finally {
       this.detecting = false;
       this.autoBtn.disabled = false;
@@ -359,7 +357,20 @@ export class CalibrationView {
     this.raf = requestAnimationFrame(this.loop);
   };
 
+  /** Keeps the drawing/touch canvas exactly over the camera stage (the bars are outside it). */
+  private alignCanvas() {
+    const s = this.stage.getBoundingClientRect();
+    const a = this.el.getBoundingClientRect();
+    Object.assign(this.canvas.style, {
+      left: `${s.left - a.left}px`,
+      top: `${s.top - a.top}px`,
+      width: `${s.width}px`,
+      height: `${s.height}px`,
+    });
+  }
+
   private draw() {
+    this.alignCanvas();
     const ctx = fitCanvas(this.canvas);
     const geom = this.geometry();
     const n = this.corners.length;

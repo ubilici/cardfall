@@ -260,6 +260,7 @@ calibView.onSave = (cal) => {
 };
 calibView.onCancel = () => {
   panelOpen = false;
+  void ensureCameraLive();
   if (calibration) startMotion(false);
   updateStatus();
 };
@@ -287,7 +288,31 @@ function closePanel() {
     panelOpen = false;
     if (!review.isOpen) motion.resume();
   }
+  void ensureCameraLive();
   updateStatus();
+}
+
+/**
+ * Mobile browsers pause a video that sits under a full-screen panel or in a background tab, and may
+ * end the camera track altogether. Bring it back: replay the video, or reopen the camera.
+ */
+let reviving = false;
+async function ensureCameraLive() {
+  if (!camera.stream || reviving) return;
+  reviving = true;
+  try {
+    const track = camera.track;
+    if (!track || track.readyState === 'ended' || !camera.stream.active) {
+      await startCamera();
+    } else if (video.paused) {
+      await video.play().catch(() => undefined);
+    }
+    motion.restartLoop();
+  } catch (e) {
+    console.warn('camera revive failed', e);
+  } finally {
+    reviving = false;
+  }
 }
 
 async function onSettingsChange(s: typeof settings, cameraChanged: boolean) {
@@ -324,8 +349,15 @@ async function keepAwake() {
   }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && camera.stream) void keepAwake();
+  if (document.visibilityState === 'visible' && camera.stream) {
+    void keepAwake();
+    void ensureCameraLive();
+  }
 });
+// Safety net: if the video stalls while scanning (no panel open), revive it.
+setInterval(() => {
+  if (!panelOpen && document.visibilityState === 'visible' && camera.stream && video.paused) void ensureCameraLive();
+}, 2000);
 
 async function startCamera() {
   motion.stop();

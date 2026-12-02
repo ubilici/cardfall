@@ -61,6 +61,10 @@ export class MotionDetector {
   private lastRefCheck = 0;
   private handle = 0;
   private running = false;
+  /** Loop generation: a restarted loop invalidates callbacks still pending from the old one. */
+  private gen = 0;
+  private lastFrameAt = 0;
+  private watchdog = 0;
 
   constructor(
     private video: HTMLVideoElement,
@@ -76,13 +80,27 @@ export class MotionDetector {
     this.running = true;
     this.prev = null;
     this.set('idle');
-    this.schedule();
+    this.restartLoop();
+    // requestVideoFrameCallback only fires for frames the browser presents. If the video was
+    // paused or hidden (a full-screen panel, a background tab), the chain stops: restart it.
+    clearInterval(this.watchdog);
+    this.watchdog = window.setInterval(() => {
+      if (this.running && performance.now() - this.lastFrameAt > 1500) this.restartLoop();
+    }, 1000);
   }
 
   stop() {
     this.running = false;
     this.set('stopped');
     cancelAnimationFrame(this.handle);
+    clearInterval(this.watchdog);
+  }
+
+  /** Starts a fresh frame loop (old pending callbacks are ignored). */
+  restartLoop() {
+    this.gen++;
+    this.lastFrameAt = performance.now();
+    this.schedule(this.gen);
   }
 
   pause() {
@@ -114,11 +132,11 @@ export class MotionDetector {
     this.onState(s);
   }
 
-  private schedule() {
-    if (!this.running) return;
+  private schedule(gen: number) {
+    if (!this.running || gen !== this.gen) return;
     const v = this.video as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number };
-    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => this.tick());
-    else this.handle = requestAnimationFrame(() => this.tick());
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => this.tick(gen));
+    else this.handle = requestAnimationFrame(() => this.tick(gen));
   }
 
   private sample(): Uint8ClampedArray | null {
@@ -131,14 +149,15 @@ export class MotionDetector {
     return g;
   }
 
-  private tick() {
-    if (!this.running) return;
+  private tick(gen: number) {
+    if (!this.running || gen !== this.gen) return;
     const now = performance.now();
+    this.lastFrameAt = now;
     if (now - this.lastTick >= TICK_MS && this.state !== 'paused') {
       this.lastTick = now;
       this.step(now);
     }
-    this.schedule();
+    this.schedule(gen);
   }
 
   private step(now: number) {

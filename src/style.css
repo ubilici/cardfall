@@ -91,7 +91,7 @@ button.icon {
   height: 40px;
   padding: 0;
   font-size: 19px;
-  background: rgba(22, 26, 34, 0.75);
+  background: var(--panel-2);
 }
 button.icon.on {
   background: var(--ok);
@@ -130,15 +130,20 @@ select {
 
 /* ---- stage ---------------------------------------------------------------------- */
 
+/* Solid bars top and bottom, camera in between (nothing hazy drawn over the picture). */
 #app {
   position: fixed;
   inset: 0;
   overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 #stage {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  grid-row: 2;
+  min-height: 0;
   background: #000;
+  overflow: hidden;
 }
 #video {
   width: 100%;
@@ -158,16 +163,15 @@ select {
 }
 
 #topbar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  position: relative;
+  grid-row: 1;
   padding: calc(env(safe-area-inset-top) + 8px) 10px 8px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px 10px;
   align-items: center;
-  background: linear-gradient(rgba(0, 0, 0, 0.7), transparent);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
   z-index: 5;
 }
 .status-wrap {
@@ -225,15 +229,14 @@ select {
 }
 
 #bottombar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: relative;
+  grid-row: 3;
   padding: 10px 12px calc(env(safe-area-inset-bottom) + 10px);
   display: flex;
   gap: 10px;
   align-items: center;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
+  background: var(--bg);
+  border-top: 1px solid var(--line);
   z-index: 5;
 }
 #flash {
@@ -863,7 +866,7 @@ pre.log {
   align-items: flex-start;
   gap: 1px;
   padding: 6px 12px;
-  background: rgba(22, 26, 34, 0.75);
+  background: var(--panel-2);
   text-align: left;
 }
 #c-count {
