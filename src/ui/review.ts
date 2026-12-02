@@ -1,0 +1,315 @@
+// Review window: shows the recognised card for ~1.5 s with a progress bar.
+// Tap anywhere → timer pauses, edit panel opens (set code, collector number, finish).
+
+import type { Recognition } from '../recognize';
+import { finishFor } from '../recognize';
+import { cardBySetNumber, cardImage, pricesFor, type Finish, type ScryCard } from '../scryfall';
+import { cardSummary, type ScanEntry } from '../session';
+import { h } from './dom';
+
+export interface ReviewResult {
+  entry: ScanEntry;
+  removed: boolean;
+}
+
+const fmt = (v: string | null, cur: '€' | '$') => (v ? (cur === '$' ? `$${v}` : `${v} €`) : '—');
+
+export class ReviewView {
+  readonly el: HTMLElement;
+  private body: HTMLElement;
+  private bar: HTMLElement;
+  private resolve: ((r: ReviewResult) => void) | null = null;
+  private entry!: ScanEntry;
+  private rec!: Recognition;
+  private card: ScryCard | undefined;
+  private finish: Finish = 'nonfoil';
+  private editing = false;
+  private timer = { start: 0, elapsed: 0, duration: 1500, running: false };
+  private raf = 0;
+
+  showDebug = true;
+  /** Called when the user starts interacting (edit panel / picker): motion detection should pause. */
+  onInteract: (active: boolean) => void = () => {};
+
+  constructor() {
+    this.body = h('div', { class: 'review-body' });
+    this.bar = h('div', { class: 'review-bar-fill' });
+    this.el = h('section', { class: 'review', hidden: true }, this.body, h('div', { class: 'review-bar' }, this.bar));
+    this.el.addEventListener('click', (e) => {
+      if (!this.editing && !(e.target as HTMLElement).closest('button, input, select, a, details, .picker')) this.openEditor();
+    });
+  }
+
+  get isOpen() {
+    return !this.el.hidden;
+  }
+
+  show(entry: ScanEntry, rec: Recognition, duration: number): Promise<ReviewResult> {
+    this.entry = entry;
+    this.rec = rec;
+    this.card = rec.card;
+    this.finish = rec.finish;
+    this.editing = false;
+    this.el.hidden = false;
+    this.el.classList.remove('flash');
+    void this.el.offsetWidth;
+    this.el.classList.add('flash');
+    if (rec.status === 'choose') {
+      this.renderPicker();
+      this.onInteract(true);
+      this.stopTimer();
+    } else {
+      this.render();
+      this.startTimer(rec.status === 'failed' ? Math.max(duration * 2, 3000) : duration);
+    }
+    return new Promise((r) => (this.resolve = r));
+  }
+
+  // ---- timer ----------------------------------------------------------------------------
+
+  private startTimer(duration: number) {
+    this.timer = { start: performance.now(), elapsed: 0, duration, running: true };
+    this.bar.parentElement!.hidden = false;
+    const tick = () => {
+      if (!this.timer.running) return;
+      const t = this.timer.elapsed + performance.now() - this.timer.start;
+      this.bar.style.width = `${Math.min(100, (t / this.timer.duration) * 100)}%`;
+      if (t >= this.timer.duration) this.finishReview(false);
+      else this.raf = requestAnimationFrame(tick);
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+
+  private stopTimer() {
+    if (this.timer.running) this.timer.elapsed += performance.now() - this.timer.start;
+    this.timer.running = false;
+    cancelAnimationFrame(this.raf);
+    this.bar.parentElement!.hidden = true;
+  }
+
+  private finishReview(removed: boolean) {
+    this.stopTimer();
+    if (this.editing) this.onInteract(false);
+    this.editing = false;
+    this.el.hidden = true;
+    const r = this.resolve;
+    this.resolve = null;
+    r?.({ entry: this.entry, removed });
+  }
+
+  // ---- rendering ------------------------------------------------------------------------
+
+  private applyCard(card: ScryCard | undefined, edited: boolean) {
+    this.card = card;
+    this.entry = {
+      ...this.entry,
+      card: card ? cardSummary(card) : undefined,
+      status: card ? 'matched' : this.entry.status,
+      finish: this.finish,
+      prices: card ? pricesFor(card, this.finish) : undefined,
+      edited: this.entry.edited || edited,
+      method: edited && card ? (this.entry.method === 'name' && this.rec.status === 'choose' ? 'picked' : 'manual') : this.entry.method,
+    };
+  }
+
+  private render() {
+    const c = this.card;
+    const img = c ? cardImage(c, 'normal') : undefined;
+    const prices = c ? pricesFor(c, this.finish) : null;
+    this.body.replaceChildren(
+      h(
+        'div',
+        { class: 'review-card' },
+        img
+          ? h('div', { class: `card-img ${this.finish !== 'nonfoil' ? 'is-foil' : ''}` }, h('img', { src: img, alt: c!.name }))
+          : h('div', { class: 'card-img missing' }, h('img', { src: this.entry.thumb, alt: 'capture' }), h('div', { class: 'missing-label' }, 'Not recognised')),
+        h(
+          'div',
+          { class: 'review-info' },
+          h('div', { class: 'card-name' }, c?.name ?? 'Unknown card'),
+          c
+            ? h(
+                'div',
+                { class: 'card-meta' },
+                `${c.set.toUpperCase()} #${c.collector_number} · ${c.rarity}`,
+                this.finish !== 'nonfoil' ? h('span', { class: 'badge foil' }, this.finish === 'etched' ? 'ETCHED' : 'FOIL') : null,
+                this.entry.method ? h('span', { class: 'badge' }, this.entry.method) : null,
+              )
+            : h('div', { class: 'card-meta' }, this.rec.error ?? 'Tap to enter set code and number'),
+          prices
+            ? h(
+                'div',
+                { class: 'prices' },
+                h('div', {}, h('span', { class: 'site' }, 'Cardmarket'), h('b', {}, fmt(prices.eur, '€'))),
+                h('div', {}, h('span', { class: 'site' }, 'TCGplayer'), h('b', {}, fmt(prices.usd, '$'))),
+                h('div', { class: 'muted' }, h('span', { class: 'site' }, 'Card Kingdom'), h('b', {}, 'later')),
+              )
+            : null,
+          this.showDebug ? this.debugView() : null,
+          this.editing ? this.editor() : h('div', { class: 'tap-hint' }, 'Tap to edit'),
+        ),
+      ),
+    );
+  }
+
+  private debugView() {
+    const r = this.rec;
+    const p = r.parsed;
+    return h(
+      'details',
+      { class: 'debug', open: this.editing || r.status !== 'matched' },
+      h('summary', {}, `OCR · ${r.ms} ms · read: ${p.setCode ?? '?'} #${p.collectorNumber ?? '?'} ${p.lang ?? ''} ${p.foil === undefined ? '' : p.foil ? '★' : '•'}`),
+      h('img', { class: 'crop', src: r.crops.collectorOcr, alt: 'collector crop' }),
+      ...r.ocr.collector.map((o) => h('pre', {}, `[${o.pass}] ${o.text || '∅'}`)),
+      r.crops.title ? h('img', { class: 'crop', src: r.crops.title, alt: 'title crop' }) : null,
+      r.ocr.title ? h('pre', {}, `[title] ${r.ocr.title.text || '∅'} → ${r.ocr.titleQuery ?? ''}`) : null,
+      h('pre', { class: 'log' }, r.log.join('\n')),
+    );
+  }
+
+  // ---- editing --------------------------------------------------------------------------
+
+  private openEditor() {
+    if (!this.isOpen || this.editing) return;
+    this.editing = true;
+    this.stopTimer();
+    this.onInteract(true);
+    this.render();
+  }
+
+  private editor() {
+    const c = this.card;
+    const setIn = h('input', {
+      class: 'set-in',
+      value: c?.set.toUpperCase() ?? this.rec.parsed.setCode ?? '',
+      autocapitalize: 'characters',
+      autocomplete: 'off',
+      spellcheck: false,
+      placeholder: 'SET',
+    });
+    const numIn = h('input', {
+      class: 'num-in',
+      value: c?.collector_number ?? this.rec.parsed.collectorNumber ?? '',
+      autocomplete: 'off',
+      spellcheck: false,
+      placeholder: '123',
+    });
+    const status = h('div', { class: 'edit-status muted' });
+    let debounce = 0;
+    let seq = 0;
+    const refetch = () => {
+      clearTimeout(debounce);
+      debounce = window.setTimeout(async () => {
+        const set = setIn.value.trim().toLowerCase();
+        const num = numIn.value.trim().replace(/^0+(?=\d)/, '');
+        if (!set || !num) return;
+        const my = ++seq;
+        status.textContent = 'Looking up…';
+        try {
+          const card = await cardBySetNumber(set, num);
+          if (my !== seq) return;
+          if (!card) {
+            status.textContent = `No card ${set.toUpperCase()} #${num}`;
+            return;
+          }
+          if (!card.finishes.includes(this.finish)) this.finish = finishFor(card, this.finish !== 'nonfoil');
+          this.applyCard(card, true);
+          this.render();
+          (this.el.querySelector(document.activeElement === numIn ? '.num-in' : '.set-in') as HTMLInputElement | null)?.focus();
+        } catch (e) {
+          status.textContent = e instanceof Error ? e.message : String(e);
+        }
+      }, 450);
+    };
+    setIn.addEventListener('input', refetch);
+    numIn.addEventListener('input', refetch);
+
+    const finishes = (c?.finishes ?? ['nonfoil', 'foil']) as Finish[];
+    const finishBtns = h(
+      'div',
+      { class: 'segmented' },
+      ...(['nonfoil', 'foil', 'etched'] as Finish[])
+        .filter((f) => finishes.includes(f))
+        .map((f) =>
+          h(
+            'button',
+            {
+              class: f === this.finish ? 'on' : '',
+              onclick: () => {
+                this.finish = f;
+                this.applyCard(this.card, true);
+                this.render();
+              },
+            },
+            f === 'nonfoil' ? 'Non-foil' : f === 'foil' ? 'Foil' : 'Etched',
+          ),
+        ),
+    );
+
+    return h(
+      'div',
+      { class: 'editor' },
+      h('div', { class: 'row' }, h('label', {}, 'Set', setIn), h('label', {}, 'Number', numIn)),
+      finishBtns,
+      status,
+      h(
+        'div',
+        { class: 'row buttons' },
+        h('button', { class: 'danger', onclick: () => this.finishReview(true) }, 'Discard'),
+        h('button', { class: 'primary', onclick: () => this.finishReview(false) }, 'Done'),
+      ),
+    );
+  }
+
+  // ---- printing picker ------------------------------------------------------------------
+
+  private renderPicker() {
+    const list = this.rec.candidates ?? [];
+    this.body.replaceChildren(
+      h(
+        'div',
+        { class: 'picker' },
+        h('div', { class: 'sheet-title' }, `Which printing of ${this.rec.card?.name ?? 'this card'}?`),
+        h('p', { class: 'muted' }, 'Set code could not be read. Tap the matching printing.'),
+        h(
+          'div',
+          { class: 'picker-grid' },
+          ...list.map((c) =>
+            h(
+              'button',
+              {
+                class: 'pick',
+                onclick: () => {
+                  this.finish = finishFor(c, this.rec.parsed.foil);
+                  this.applyCard(c, true);
+                  this.entry.method = 'picked';
+                  this.onInteract(false);
+                  this.render();
+                  this.startTimer(800);
+                },
+              },
+              h('img', { src: cardImage(c, 'small') ?? '', loading: 'lazy', alt: c.name }),
+              h('span', {}, `${c.set.toUpperCase()} #${c.collector_number}`),
+            ),
+          ),
+        ),
+        this.showDebug ? this.debugView() : null,
+        h(
+          'div',
+          { class: 'row buttons' },
+          h('button', { class: 'danger', onclick: () => (this.onInteract(false), this.finishReview(true)) }, 'Discard'),
+          h(
+            'button',
+            {
+              onclick: () => {
+                this.onInteract(false);
+                this.openEditor();
+              },
+            },
+            'Enter manually',
+          ),
+        ),
+      ),
+    );
+  }
+}
