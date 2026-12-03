@@ -15,6 +15,8 @@ import {
   setCondition,
   setFinish,
   SITES,
+  SORT_LABEL,
+  sortItems,
   STATUS_LABEL,
   STATUSES,
   totals,
@@ -24,6 +26,7 @@ import {
   type Currency,
   type InventoryItem,
   type Site,
+  type SortKey,
 } from '../inventory';
 import { backupBlob, lastBackupAt, parseBackup, persistState, requestPersistence, restoreBackup } from '../backup';
 import { rowsFromCsv, runImport, type ImportResult } from '../importer';
@@ -37,6 +40,17 @@ const FINISH_LABEL: Record<Finish, string> = { nonfoil: 'Non-foil', foil: 'Foil'
 
 type Tab = 'all' | CopyStatus;
 
+const SORT_KEY = 'cardfall.inventory.sort';
+function loadSort(): SortKey {
+  try {
+    const v = localStorage.getItem(SORT_KEY);
+    if (v && v in SORT_LABEL) return v as SortKey;
+  } catch {
+    /* storage blocked */
+  }
+  return 'added-desc';
+}
+
 export class InventoryView {
   readonly el: HTMLElement;
   private summary = h('div', { class: 'inv-summary' });
@@ -45,6 +59,7 @@ export class InventoryView {
   private overlay = h('div', { class: 'inv-overlay', hidden: true });
   private text = '';
   private tab: Tab = 'all';
+  private sort: SortKey = loadSort();
   private shown = PAGE;
   private openKey: string | null = null;
   private queued = false;
@@ -62,6 +77,24 @@ export class InventoryView {
         this.render();
       },
     });
+    const sortSelect = h(
+      'select',
+      {
+        class: 'inv-sort',
+        title: 'Sort',
+        onchange: () => {
+          this.sort = sortSelect.value as SortKey;
+          try {
+            localStorage.setItem(SORT_KEY, this.sort);
+          } catch {
+            /* not remembered: fine */
+          }
+          this.shown = PAGE;
+          this.render();
+        },
+      },
+      ...(Object.keys(SORT_LABEL) as SortKey[]).map((k) => h('option', { value: k, selected: k === this.sort }, SORT_LABEL[k])),
+    );
     this.el = h(
       'section',
       { class: 'panel inv-panel', hidden: true },
@@ -73,7 +106,7 @@ export class InventoryView {
         h('button', { class: 'icon plain', title: 'More', onclick: () => this.openMenu() }, '⋯'),
       ),
       this.summary,
-      search,
+      h('div', { class: 'inv-tools' }, search, sortSelect),
       this.tabs,
       this.listEl,
       this.overlay,
@@ -109,11 +142,12 @@ export class InventoryView {
     });
   }
 
-  /** Items matching search + tab, newest first. */
+  /** Items matching search + tab, in the chosen order. */
   private list(): InventoryItem[] {
-    return allItems()
-      .filter((i) => matches(i, { text: this.text || undefined, status: this.tab === 'all' ? undefined : this.tab }))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return sortItems(
+      allItems().filter((i) => matches(i, { text: this.text || undefined, status: this.tab === 'all' ? undefined : this.tab })),
+      this.sort,
+    );
   }
 
   /** Copies of an item that count for the current tab. */

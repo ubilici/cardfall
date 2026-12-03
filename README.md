@@ -48,20 +48,19 @@ thresholds — which needs debug exports from real sessions (see
 
 - **Calibration** — press **Auto** (finds the card outline in the frame and picks the title side by reading
   the collector line both ways) or tap the card's four corners (TL → TR → BR → BL, title side = top).
-  Fine-tune by dragging (half speed + magnifier); **Flip 180°** if the title ends up at the bottom. The read
-  regions (collector line, title) follow from the corners via a perspective transform and can be adjusted
-  under *Details → Adjust read regions* (Details appears with **Advanced** on). Zoom slider where the camera supports it. Saved in `localStorage`;
-  The calibrate button (frame icon) recalibrates.
-- **Best camera** (in calibration) — opens every back camera in turn (wide, ultra-wide, telephoto, …), measures
-  how well each one sees the card's collector line (focus, contrast, glare, px/mm), switches to the best and
-  finds the corners with it. Save keeps it; Cancel goes back to the previous camera.
-- **Zoom** (Settings → Camera, where the camera supports it) with a live preview. Zoom scales the picture about
-  its centre, so the calibrated zone is scaled with it and no recalibration is needed.
+  Fine-tune by dragging (half speed + magnifier); if the title side is wrong, **Reset** and tap the corners.
+  The read regions (collector line, title) follow from the corners via a perspective transform and can be
+  adjusted under *Details → Adjust read regions* (Details appears with **Advanced** on). Saved in
+  `localStorage`. The calibrate button (frame icon) recalibrates and stays lit while calibrating.
+  The sheet keeps a fixed layout: hint + **Auto** on top, the quality label with the **Zoom** slider on its
+  right, and **Cancel / Reset / Save** at the bottom. Zoom (where the camera supports it; greyed out otherwise)
+  scales the picture about its centre, so the corners move with the card.
 - **Read-quality indicator** — focus (edge sharpness), contrast, glare and resolution (camera px per mm on
   the card) of the collector region, live in calibration and in the scan view.
 - **Motion detection** — low-res frame diff of the card zone; a capture fires once the zone has been still
   for 300 ms (configurable) *and* differs from the previous capture. Paused while editing or choosing a
-  printing. **Tap the centre of the picture** to pause automatic capture (status *Paused*), tap again to resume.
+  printing. **Tap the camera picture** to pause automatic capture (status *Paused*, a faint pause sign), tap
+  again to resume (a play sign flashes).
   **Scan now** captures manually. Captures with no readable text (e.g. the stack was lifted) are
   logged but open no review window.
 - **Recognition** — rectified, contrast-normalised crop of the bottom-left collector line → Tesseract
@@ -91,7 +90,8 @@ thresholds — which needs debug exports from real sessions (see
 
 - **Inventory** (tap the card counter) — one entry per printing × finish × condition; each copy has its own
   status (*Keep* / *For sale* / *In deck*) and an optional asking price in EUR or USD. The screen is kept
-  minimal: card count and per-site values, search, status tabs, newest first, **Top 10 ›**. Tapping a card
+  minimal: card count and per-site values, search, status tabs, **sort** (recently / oldest added, price high / low, release date
+  newest / oldest, name; remembered), **Top 10 ›**. Tapping a card
   opens its sheet (finish, condition, copies, statuses, asking prices). Exports, import, backup and price
   refresh live in the **⋯** menu. New scans get the default status/condition from Settings.
 - **Prices & totals** — each marketplace in its own currency, never converted or summed across currencies:

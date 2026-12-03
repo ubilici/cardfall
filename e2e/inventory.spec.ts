@@ -50,3 +50,17 @@ test('the app does not allow text selection outside inputs', async ({ page }) =>
   expect(await page.evaluate(() => getComputedStyle(document.body).userSelect)).toBe('none');
   expect(await page.locator('.inv-search').evaluate((e) => getComputedStyle(e).userSelect)).not.toBe('none');
 });
+
+test('sort by price, name or release date, remembered across visits', async ({ page }) => {
+  const names = () => page.locator('.inv-row .inv-name').allTextContents();
+  await page.selectOption('.inv-sort', 'price-desc');
+  expect(await names()).toEqual(['Ragavan, Nimble Pilferer', 'Counterspell', 'Llanowar Elves']);
+  await page.selectOption('.inv-sort', 'price-asc');
+  expect(await names()).toEqual(['Llanowar Elves', 'Counterspell', 'Ragavan, Nimble Pilferer']);
+  await page.reload();
+  await openWithoutCamera(page);
+  await page.click('#counter');
+  await expect(page.locator('.inv-sort')).toHaveValue('price-asc');
+  await page.selectOption('.inv-sort', 'name');
+  expect(await names()).toEqual(['Counterspell', 'Llanowar Elves', 'Ragavan, Nimble Pilferer']);
+});

@@ -4,6 +4,30 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.9.0] — 2026-12-03
+
+### Added
+- Inventory sort: recently / oldest added, price high / low, release date newest / oldest, name. The choice is
+  remembered. Release dates are stored for new scans and filled in for existing cards on the next price refresh.
+- Zoom slider in the calibration sheet, right of the quality label, always in the same place (greyed out when the
+  camera has no zoom); the corners move with the picture.
+
+### Changed
+- Tapping anywhere on the camera picture pauses / resumes automatic capture. The pause sign is a big, faint
+  pause symbol without text; resuming flashes a play symbol that fades out.
+- The calibrate button is lit (like the torch) while calibrating.
+- Calibration sheet: no Flip 180° (Reset and tap the corners instead); the bottom row is always
+  Cancel / Reset / Save.
+
+### Removed
+- Zoom and its preview in Settings (zoom lives in calibration now).
+- Best camera, suspended for now (see docs/plan.md).
+
+### Fixed
+- After the app came back from the background the camera picture could shrink while the zone outline kept its
+  size. The picture is now sized to the stage explicitly and refreshed when the app returns, the stage resizes
+  or the stream changes resolution (the zone is rebuilt for a new resolution).
+
 ## [0.8.0] — 2026-12-02
 
 ### Added

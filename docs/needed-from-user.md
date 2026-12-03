@@ -52,7 +52,7 @@ Last updated: 2026-12-02
 ## 3. Auto corner detection on real cards
 
 - [ ] **What:** press **Auto** in calibration. Did the corners land on the card corners, and was the title side
-  right (or did it need Flip 180°)?
+  right (or did it need Reset and tapping the corners)?
 - **Format:** a short answer ("worked" / "didn't"). If it didn't: a screenshot of the calibration screen
   **before** pressing Auto (card, background and lighting visible).
 - **Why:** the algorithm was tested on synthetic cards; real backgrounds, light and card types differ.

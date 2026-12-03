@@ -9,8 +9,7 @@ import { configureSound, playShutter, unlockAudio } from './sound';
 import { CardGeometry, captureFrame, recognize, type Capture, type Recognition } from './recognize';
 import { knownSetCodes } from './scryfall';
 import { addEntry, allEntries, entryFromRecognition, loadSession, removeEntry, setExportContext, updateEntry, type ScanEntry } from './session';
-import { rezoomPoints } from './geometry';
-import { aspectMismatch, loadCalibration, loadSettings, saveCalibration, saveSettings, type Calibration } from './store';
+import { aspectMismatch, loadCalibration, loadSettings, saveCalibration, type Calibration } from './store';
 import { CalibrationView } from './ui/calibrate';
 import { creditLine } from './ui/credit';
 import { detectDevice, gateFor, isStandalone, showGate, topInset } from './ui/gate';
@@ -50,7 +49,7 @@ calibView.advanced = settings.advanced;
 const review = new ReviewView();
 review.showDebug = settings.advanced && settings.showDebug;
 const logView = new LogView(() => closePanel());
-const settingsView = new SettingsView(settings, camera, onSettingsChange, () => closePanel(), () => openPanel(logView), changeZoom);
+const settingsView = new SettingsView(settings, camera, onSettingsChange, () => closePanel(), () => openPanel(logView));
 const inventoryView = new InventoryView(() => closePanel());
 document.getElementById('app')!.append(calibView.el, review.el, logView.el, settingsView.el, inventoryView.el);
 
@@ -190,23 +189,23 @@ review.onInteract = (active) => {
   else if (!panelOpen && !userPaused) motion.resume();
 };
 
-// ---- tap the centre of the picture: pause / resume automatic capture --------------------
+// ---- tap the camera picture: pause / resume automatic capture ---------------------------
 
 let userPaused = false;
 const pauseBadge = $('#pause-badge');
-function setUserPaused(on: boolean) {
+function setUserPaused(on: boolean, animate = true) {
+  if (on === userPaused) return;
   userPaused = on;
-  pauseBadge.hidden = !on;
+  // Big, faint pause sign while paused; a play sign flashes and fades on resume.
+  pauseBadge.className = on ? 'paused' : animate ? 'resumed' : '';
   if (on) motion.pause();
   else if (!panelOpen && !review.isOpen) motion.resume();
   updateStatus();
 }
-stage.addEventListener('click', (e) => {
+pauseBadge.addEventListener('animationend', () => pauseBadge.classList.remove('resumed'));
+stage.addEventListener('click', () => {
   if (!geom || panelOpen || review.isOpen || !$('#start').hidden) return;
-  const r = stage.getBoundingClientRect();
-  const dx = Math.abs(e.clientX - (r.left + r.width / 2)) / r.width;
-  const dy = Math.abs(e.clientY - (r.top + r.height / 2)) / r.height;
-  if (dx < 0.25 && dy < 0.2) setUserPaused(!userPaused); // the central half-width × 40%-height area
+  setUserPaused(!userPaused);
 });
 
 /** First card in the inventory: ask the browser to keep our storage (no prompt in Chrome/Safari). */
@@ -267,48 +266,28 @@ function pollQuality() {
 
 // ---- panels ---------------------------------------------------------------------------
 
+const calibrateBtn = $('#btn-calibrate');
 function openCalibration() {
   closePanel();
   panelOpen = true;
+  calibrateBtn.classList.add('on'); // lit like the torch while adjusting
   motion.pause();
   calibView.show(calibration);
 }
 
 calibView.onSave = (cal) => {
   calibration = cal;
-  setUserPaused(false);
+  calibrateBtn.classList.remove('on');
+  setUserPaused(false, false);
   saveCalibration(cal);
   panelOpen = false;
   rebuildGeometry();
   startMotion(true);
   toast('Calibration saved');
 };
-/**
- * Zoom from Settings: the picture scales about its centre, so the calibrated corners are scaled the
- * same way and the scanner keeps working without recalibrating (worth a check afterwards).
- */
-function changeZoom(z: number) {
-  if (calibration) {
-    const from = calibration.zoom ?? camera.zoom ?? camera.caps.zoom?.min ?? 1;
-    calibration = { ...calibration, zoom: z, corners: rezoomPoints(calibration.corners, from, z) as Calibration['corners'] };
-    saveCalibration(calibration);
-    rebuildGeometry();
-  }
-  void camera.setZoom(z).then(
-    () => motion.resetReference(), // the new view of the zone is not a new card
-    () => undefined,
-  );
-}
-
-calibView.switchCamera = async (deviceId) => {
-  settings.deviceId = deviceId;
-  saveSettings(settings);
-  await camera.start(settings);
-  torchBtn.hidden = !camera.caps.torch;
-  torchBtn.classList.remove('on');
-};
 calibView.onCancel = () => {
   panelOpen = false;
+  calibrateBtn.classList.remove('on');
   void ensureCameraLive();
   if (calibration) startMotion(false);
   updateStatus();
@@ -357,6 +336,7 @@ async function ensureCameraLive() {
       await video.play().catch(() => undefined);
     }
     motion.restartLoop();
+    layoutVideo(true);
   } catch (e) {
     console.warn('camera revive failed', e);
   } finally {
@@ -377,7 +357,7 @@ async function onSettingsChange(s: typeof settings, cameraChanged: boolean) {
   }
 }
 
-$('#btn-calibrate').onclick = openCalibration;
+calibrateBtn.onclick = openCalibration;
 counterEl.onclick = () => openPanel(inventoryView);
 $('#btn-settings').onclick = () => openPanel(settingsView);
 $('#btn-scan').onclick = () => {
@@ -388,6 +368,34 @@ torchBtn.onclick = async () => {
   await camera.setTorch(!camera.torchOn).catch(() => toast('Torch not available'));
   torchBtn.classList.toggle('on', camera.torchOn);
 };
+
+// ---- camera picture size -----------------------------------------------------------------
+
+/**
+ * Sizes the video to the contain-fit box of the stage explicitly. iOS sometimes drew the picture at a
+ * stale, smaller size after the app returned from the background while the overlay used the full
+ * stage, so the zone no longer lined up. `nudge` changes the size for one frame to force a repaint.
+ */
+let videoDims = '';
+function layoutVideo(nudge = false) {
+  const vw = video.videoWidth,
+    vh = video.videoHeight,
+    sw = stage.clientWidth,
+    sh = stage.clientHeight;
+  if (!vw || !vh || !sw || !sh) return;
+  const s = Math.min(sw / vw, sh / vh);
+  const w = vw * s,
+    h = vh * s;
+  Object.assign(video.style, { width: `${w + (nudge ? 1 : 0)}px`, height: `${h}px`, left: `${(sw - w) / 2}px`, top: `${(sh - h) / 2}px` });
+  if (nudge) requestAnimationFrame(() => layoutVideo());
+  // The stream came back with another resolution: rebuild the zone for it.
+  const dims = `${vw}x${vh}`;
+  if (videoDims && dims !== videoDims && calibration) rebuildGeometry();
+  videoDims = dims;
+}
+video.addEventListener('resize', () => layoutVideo());
+video.addEventListener('loadedmetadata', () => layoutVideo());
+new ResizeObserver(() => layoutVideo()).observe(stage);
 
 // ---- startup --------------------------------------------------------------------------
 
@@ -401,18 +409,20 @@ async function keepAwake() {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && camera.stream) {
     void keepAwake();
-    void ensureCameraLive();
+    void ensureCameraLive().then(() => layoutVideo(true));
   }
 });
 // Safety net: if the video stalls while scanning (no panel open), revive it.
 setInterval(() => {
   if (!panelOpen && document.visibilityState === 'visible' && camera.stream && video.paused) void ensureCameraLive();
+  layoutVideo();
 }, 2000);
 
 async function startCamera() {
   motion.stop();
   await camera.start(settings);
   torchBtn.hidden = !camera.caps.torch;
+  layoutVideo();
   if (calibration?.zoom && camera.caps.zoom) await camera.setZoom(calibration.zoom).catch(() => undefined);
   rebuildGeometry();
   if (!calibration) openCalibration();

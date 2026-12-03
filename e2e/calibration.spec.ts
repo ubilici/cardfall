@@ -31,7 +31,7 @@ test('tapping the four corners calibrates the scanner', async ({ page }) => {
   });
 });
 
-test('Auto finds the card corners and the title side; Flip turns it', async ({ page }) => {
+test('Auto finds the card corners and the title side', async ({ page }) => {
   await mockScryfall(page);
   await page.goto('/');
   await page.click('#btn-start');
@@ -46,9 +46,6 @@ test('Auto finds the card corners and the title side; Flip turns it', async ({ p
     await page.click('.calib-sheet button.save-btn');
     return page.evaluate(() => JSON.parse(localStorage.getItem('cardfall.calibration.v1')!).corners as { x: number; y: number }[]);
   };
-  // Flip twice = original orientation (checks the button, then saves the detected result).
-  await page.click('.calib-sheet button:has-text("Flip 180°")');
-  await page.click('.calib-sheet button:has-text("Flip 180°")');
   const saved = await saveAndRead();
   const truth = corners();
   saved.forEach((c, i) => {

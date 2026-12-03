@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { collectionCsv, forSaleCsv, toCsv } from '../src/csv';
-import { matches, totals, type InventoryItem } from '../src/inventory';
+import { matches, sortItems, totals, type InventoryItem } from '../src/inventory';
 
 const item = (o: Partial<InventoryItem>): InventoryItem => ({
   key: 'k',
@@ -113,5 +113,38 @@ describe('buylist totals', () => {
     expect(t.keep).toBeCloseTo(0.05);
     expect(t.inDeck).toBe(30);
     expect(buylistTotals([c]).priced).toBe(false);
+  });
+});
+
+describe('sortItems', () => {
+  const a = item({ key: 'a', name: 'Alpha', addedAt: '2026-11-01T00:00:00Z', releasedAt: '1993-08-05', prices: { cardmarket: 1, tcgplayer: 5, cardkingdom: null } });
+  const b = item({
+    key: 'b',
+    name: 'Bravo',
+    addedAt: '2026-10-01T00:00:00Z',
+    // An extra copy added later makes it the most recently added.
+    copies: [{ id: '1', status: 'keep', addedAt: '2026-12-02T00:00:00Z' }],
+    releasedAt: '2024-02-09',
+    prices: { cardmarket: 20, tcgplayer: null, cardkingdom: null },
+  });
+  const c = item({ key: 'c', name: 'Charlie', addedAt: '2026-11-15T00:00:00Z', prices: { cardmarket: null, tcgplayer: null, cardkingdom: 3 } });
+  const keys = (k: Parameters<typeof sortItems>[1]) => sortItems([a, b, c], k).map((i) => i.key).join('');
+
+  it('sorts by when a copy was last added', () => {
+    expect(keys('added-desc')).toBe('bca');
+    expect(keys('added-asc')).toBe('acb');
+  });
+  it('sorts by the headline price (TCGplayer, else Cardmarket), unpriced last', () => {
+    expect(keys('price-desc')).toBe('bac');
+    expect(keys('price-asc')).toBe('abc');
+  });
+  it('sorts by release date, unknown last', () => {
+    expect(keys('release-desc')).toBe('bac');
+    expect(keys('release-asc')).toBe('abc');
+  });
+  it('sorts by name and leaves the input untouched', () => {
+    const list = [c, a, b];
+    expect(sortItems(list, 'name').map((i) => i.key)).toEqual(['a', 'b', 'c']);
+    expect(list.map((i) => i.key)).toEqual(['c', 'a', 'b']);
   });
 });

@@ -49,6 +49,8 @@ export interface InventoryItem {
   /** What Card Kingdom pays for one NM copy (USD), from its buylist. */
   ckBuylist?: number | null;
   pricesUpdatedAt?: string;
+  /** Release date of the printing (Scryfall `released_at`, YYYY-MM-DD); filled on the next price refresh for older items. */
+  releasedAt?: string;
 }
 
 export const itemKey = (scryfallId: string, finish: Finish, condition: Condition) => `${scryfallId}|${finish}|${condition}`;
@@ -141,11 +143,13 @@ export function addCopy(card: ScryCard, o: AddOptions): { key: string; copyId: s
     prices: { ...scryfallPrices(card, o.finish), cardkingdom: o.ckPrice ?? null },
     ckBuylist: o.ckBuylist ?? null,
     pricesUpdatedAt: now,
+    releasedAt: card.released_at,
   };
   if (existing) {
     item.prices = { ...item.prices, ...scryfallPrices(card, o.finish), cardkingdom: o.ckPrice ?? item.prices.cardkingdom };
     item.ckBuylist = o.ckBuylist ?? item.ckBuylist ?? null;
     item.pricesUpdatedAt = now;
+    item.releasedAt ??= card.released_at;
   }
   const copy: Copy = { id: newId(), status: o.status ?? 'keep', addedAt: now };
   item.copies = [...item.copies, copy];
@@ -246,13 +250,64 @@ export function deleteItem(key: string) {
 }
 
 /** Applies refreshed prices to every item of a printing. */
-export function updatePrices(scryfallId: string, update: (finish: Finish) => { prices: Partial<SitePrices>; ckBuylist?: number | null }) {
+export function updatePrices(
+  scryfallId: string,
+  update: (finish: Finish) => { prices: Partial<SitePrices>; ckBuylist?: number | null },
+  releasedAt?: string,
+) {
   const now = new Date().toISOString();
   for (const item of items.values()) {
     if (item.scryfallId !== scryfallId) continue;
     const u = update(item.finish);
-    save({ ...item, prices: { ...item.prices, ...u.prices }, ckBuylist: u.ckBuylist !== undefined ? u.ckBuylist : item.ckBuylist, pricesUpdatedAt: now });
+    save({
+      ...item,
+      prices: { ...item.prices, ...u.prices },
+      ckBuylist: u.ckBuylist !== undefined ? u.ckBuylist : item.ckBuylist,
+      pricesUpdatedAt: now,
+      releasedAt: releasedAt ?? item.releasedAt,
+    });
   }
+}
+
+// ---- sorting ---------------------------------------------------------------------------
+
+export type SortKey = 'added-desc' | 'added-asc' | 'price-desc' | 'price-asc' | 'release-desc' | 'release-asc' | 'name';
+
+export const SORT_LABEL: Record<SortKey, string> = {
+  'added-desc': 'Recently added',
+  'added-asc': 'Oldest added',
+  'price-desc': 'Price: high to low',
+  'price-asc': 'Price: low to high',
+  'release-desc': 'Release: newest',
+  'release-asc': 'Release: oldest',
+  name: 'Name A–Z',
+};
+
+/** When a copy of this printing was last added (ISO). */
+const lastAdded = (i: InventoryItem) => i.copies.reduce((m, c) => (/^\d{4}-/.test(c.addedAt) && c.addedAt > m ? c.addedAt : m), i.addedAt);
+/** Headline price (TCGplayer USD, else Cardmarket EUR), as shown in the list. */
+const headlinePrice = (i: InventoryItem) => i.prices.tcgplayer ?? i.prices.cardmarket;
+
+/** Sorted copy of `list`. Items without a price or release date go last either way; ties by name. */
+export function sortItems(list: InventoryItem[], key: SortKey): InventoryItem[] {
+  const byName = (a: InventoryItem, b: InventoryItem) => a.name.localeCompare(b.name) || a.set.localeCompare(b.set);
+  const nullsLast = <T>(get: (i: InventoryItem) => T | null | undefined, cmp: (a: T, b: T) => number) => (a: InventoryItem, b: InventoryItem) => {
+    const x = get(a),
+      y = get(b);
+    if (x == null || y == null) return x == null && y == null ? byName(a, b) : x == null ? 1 : -1;
+    return cmp(x, y) || byName(a, b);
+  };
+  const str = (desc: boolean) => (a: string, b: string) => (desc ? b.localeCompare(a) : a.localeCompare(b));
+  const cmp: Record<SortKey, (a: InventoryItem, b: InventoryItem) => number> = {
+    'added-desc': (a, b) => lastAdded(b).localeCompare(lastAdded(a)) || byName(a, b),
+    'added-asc': (a, b) => lastAdded(a).localeCompare(lastAdded(b)) || byName(a, b),
+    'price-desc': nullsLast(headlinePrice, (x, y) => y - x),
+    'price-asc': nullsLast(headlinePrice, (x, y) => x - y),
+    'release-desc': nullsLast((i) => i.releasedAt, str(true)),
+    'release-asc': nullsLast((i) => i.releasedAt, str(false)),
+    name: byName,
+  };
+  return [...list].sort(cmp[key]);
 }
 
 /** Is this a plausible inventory item (from a backup file)? */

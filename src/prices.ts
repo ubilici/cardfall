@@ -61,7 +61,8 @@ let refreshing: Promise<number> | null = null;
 export function refreshInventoryPrices(force = false): Promise<number> {
   refreshing ??= (async () => {
     const cutoff = Date.now() - DAY;
-    const stale = allItems().filter((i) => force || !i.pricesUpdatedAt || Date.parse(i.pricesUpdatedAt) < cutoff);
+    // Items without a release date (added before sorting by it existed) are fetched once to fill it in.
+    const stale = allItems().filter((i) => force || !i.pricesUpdatedAt || Date.parse(i.pricesUpdatedAt) < cutoff || !i.releasedAt);
     const ids = [...new Set(stale.map((i) => i.scryfallId))];
     if (!ids.length) return 0;
     const cards = await cardsByIds(ids);
@@ -71,10 +72,14 @@ export function refreshInventoryPrices(force = false): Promise<number> {
         foil: await ckPrices(card.id, 'foil'),
         etched: await ckPrices(card.id, 'etched'),
       };
-      updatePrices(card.id, (finish) => ({
-        prices: { ...scryfallPrices(card, finish), cardkingdom: ck[finish].retail },
-        ckBuylist: ck[finish].buylist,
-      }));
+      updatePrices(
+        card.id,
+        (finish) => ({
+          prices: { ...scryfallPrices(card, finish), cardkingdom: ck[finish].retail },
+          ckBuylist: ck[finish].buylist,
+        }),
+        card.released_at,
+      );
     }
     notifyChanged();
     return cards.length;

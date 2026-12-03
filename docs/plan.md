@@ -3,7 +3,7 @@
 Agreed work that is not done yet, and design notes. Claude checks this file before starting new work and removes
 items once they ship (they then appear as features in the README).
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 ## Agreed: two scanning modes (later)
 
@@ -33,5 +33,10 @@ Last updated: 2026-12-02
 - (Done: Card Kingdom buylist prices)
 
 ## Deferred by the user
+
+- **Best camera** check (calibration): suspended by the user on 2026-12-03. It opened every back camera,
+  scored the collector line's read quality and switched to the best. The scoring lives on in
+  `src/cameraCheck.ts` (unit-tested); the button, the camera switching and its e2e test are in commit
+  `1ef1dde` (v0.8.0) — restore them from there when it comes back.
 
 - Inventory filters for colour / set / rarity / price range (the logic is still in `src/inventory.ts` → `matches()`).

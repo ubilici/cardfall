@@ -1,8 +1,7 @@
 // Calibration: tap the card's four corners on the live view (TL → TR → BR → BL, title side = top),
 // fine-tune by dragging (relative drag + magnifier), check the rectified ROIs and their quality.
 
-import { Camera, FrameGrabber } from '../camera';
-import { backCameras, cameraScore } from '../cameraCheck';
+import { FrameGrabber, type Camera } from '../camera';
 import { isConvexQuad, rezoomPoints, type CardRect, type Point } from '../geometry';
 import { drawGray, normalizeForOcr, type Quality } from '../imageproc';
 import { detectCard, flipQuad } from '../cornerDetect';
@@ -29,16 +28,11 @@ export class CalibrationView {
   private miniQuality: HTMLElement;
   private detailsBtn: HTMLButtonElement;
   private autoBtn: HTMLButtonElement;
-  private bestBtn: HTMLButtonElement;
-  /** Progress text of a running camera check (shown instead of the usual hint). */
-  private busyText = '';
-  /** Camera in use when calibration opened; a cancelled calibration goes back to it. */
-  private openedWith: string | undefined;
   private zoomNow = 1;
-  private flipBtn: HTMLButtonElement;
   private detecting = false;
   private expanded = false;
-  private zoomRow: HTMLElement;
+  /** Zoom slider, always in the same place (right of the quality label). */
+  private zoomBox = h('div', { class: 'calib-zoom' });
   private mapper: VideoMapper;
   private grabber = new FrameGrabber();
 
@@ -54,8 +48,6 @@ export class CalibrationView {
   /** Advanced mode: the Details button (read-region previews, measurements, region sliders). */
   advanced = false;
   onCancel: () => void = () => {};
-  /** Switches the scanner to another camera (and remembers it in the settings). */
-  switchCamera: (deviceId: string | undefined) => Promise<void> = async () => {};
 
   constructor(
     private camera: Camera,
@@ -67,13 +59,10 @@ export class CalibrationView {
     this.hint = h('div', { class: 'calib-hint' });
     this.qualityBox = h('div', { class: 'quality-detail' });
     this.saveBtn = h('button', { class: 'primary save-btn', onclick: () => this.save() }, 'Save');
-    this.zoomRow = h('div', { class: 'row' });
 
     this.miniQuality = h('span', { class: 'mini-q' });
     this.detailsBtn = h('button', { class: 'small', onclick: () => this.setExpanded(!this.expanded) }, 'Details ▴');
     this.autoBtn = h('button', { class: 'small primary', onclick: () => void this.autoDetect() }, 'Auto');
-    this.bestBtn = h('button', { onclick: () => void this.findBestCamera(), title: 'Try every back camera on the card and keep the best' }, 'Best camera');
-    this.flipBtn = h('button', { onclick: () => this.flip(), title: 'Title at the other end' }, 'Flip 180°');
     const details = h(
       'div',
       { class: 'calib-details' },
@@ -82,7 +71,6 @@ export class CalibrationView {
       h('div', { class: 'roi-label' }, 'Title line (fallback):'),
       this.titlePreview,
       this.qualityBox,
-      this.zoomRow,
       h(
         'details',
         { class: 'advanced' },
@@ -97,14 +85,12 @@ export class CalibrationView {
       { class: 'sheet calib-sheet collapsed' },
       h('div', { class: 'calib-bar' }, this.hint, this.autoBtn, this.detailsBtn),
       details,
+      h('div', { class: 'calib-mid' }, this.miniQuality, this.zoomBox),
       h(
         'div',
-        { class: 'row buttons' },
-        this.miniQuality,
-        this.bestBtn,
-        h('button', { onclick: () => this.reset() }, 'Reset'),
-        this.flipBtn,
+        { class: 'calib-actions' },
         h('button', { onclick: () => this.close(true) }, 'Cancel'),
+        h('button', { onclick: () => this.reset() }, 'Reset'),
         this.saveBtn,
       ),
     );
@@ -160,7 +146,6 @@ export class CalibrationView {
     this.detailsBtn.hidden = !this.advanced;
     this.open = true;
     this.el.hidden = false;
-    this.openedWith = this.deviceId();
     const vw = this.camera.width,
       vh = this.camera.height;
     this.corners = existing ? existing.corners.map((p) => ({ x: p.x * vw, y: p.y * vh })) : [];
@@ -172,16 +157,22 @@ export class CalibrationView {
   }
 
   private buildZoom(saved?: number) {
-    clear(this.zoomRow);
+    clear(this.zoomBox);
     const z = this.camera.caps.zoom;
-    if (!z) return;
+    const label = h('span', {}, 'Zoom');
+    if (!z) {
+      // Same layout without zoom support, so nothing jumps around.
+      this.zoomBox.append(label, h('input', { type: 'range', min: 0, max: 1, value: 0, disabled: true, title: 'This camera has no zoom in the browser' }), h('span', { class: 'val' }, '—'));
+      return;
+    }
     if (saved) this.camera.setZoom(saved).catch(() => undefined);
-    this.zoomNow = saved ?? this.camera.zoom ?? z.min;
+    const max = Math.min(z.max, 5);
+    this.zoomNow = Math.min(max, Math.max(z.min, saved ?? this.camera.zoom ?? z.min));
     const out = h('span', { class: 'val' }, this.zoomNow.toFixed(1) + '×');
     const input = h('input', {
       type: 'range',
       min: z.min,
-      max: Math.min(z.max, 5),
+      max,
       step: z.step,
       value: this.zoomNow,
       oninput: () => {
@@ -193,22 +184,14 @@ export class CalibrationView {
         out.textContent = to.toFixed(1) + '×';
       },
     });
-    this.zoomRow.append(h('label', { class: 'slider' }, h('span', {}, 'Zoom'), input, out));
-    this.zoomRow.append(h('p', { class: 'muted' }, 'The corners follow the zoom; check them afterwards.'));
+    this.zoomBox.append(label, input, out);
   }
 
   close(cancelled = false) {
     this.open = false;
     this.el.hidden = true;
     cancelAnimationFrame(this.raf);
-    if (!cancelled) return;
-    // A camera check switched cameras but the new corners were not saved: go back.
-    if (this.deviceId() !== this.openedWith) void this.switchCamera(this.openedWith).finally(() => this.onCancel());
-    else this.onCancel();
-  }
-
-  private deviceId(): string | undefined {
-    return (this.camera.track?.getSettings() as MediaTrackSettings | undefined)?.deviceId;
+    if (cancelled) this.onCancel();
   }
 
   private reset() {
@@ -313,16 +296,11 @@ export class CalibrationView {
     }
   }
 
-  /** Title at the other end: same outline, corners turned by two positions. */
-  private flip() {
-    if (this.corners.length === 4) this.corners = flipQuad(this.corners);
-  }
-
   /**
    * Auto: finds the card outline in the current frame, then picks which end is the title by
    * reading the collector line both ways (the orientation where OCR finds set/number wins).
    */
-  private async autoDetect(quiet = false) {
+  private async autoDetect() {
     if (this.detecting || !this.camera.width) return;
     this.detecting = true;
     this.autoBtn.disabled = true;
@@ -330,13 +308,13 @@ export class CalibrationView {
     try {
       const quad = this.findQuad();
       if (!quad) {
-        if (!quiet) toast('No card found — place one card in the zone, or tap the corners yourself.', 3500);
+        toast('No card found — place one card in the zone, or tap the corners yourself.', 3500);
         return;
       }
       this.autoBtn.textContent = 'Checking…';
       const [up, down] = await Promise.all([this.orientationScore(quad), this.orientationScore(flipQuad(quad))]);
       this.corners = down > up ? flipQuad(quad) : quad;
-      if (!quiet) toast(down === up ? 'Card found — check that the title is at the top (Flip 180° if not).' : 'Card found. Drag a corner to fine-tune.', 3000);
+      toast(down === up ? 'Card found — check that the title is at the top (if not, Reset and tap the corners).' : 'Card found. Drag a corner to fine-tune.', 3000);
     } finally {
       this.detecting = false;
       this.autoBtn.disabled = false;
@@ -360,76 +338,6 @@ export class CalibrationView {
     for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
     const found = detectCard({ w: small.width, h: small.height, data: gray });
     return found ? found.quad.map((p) => ({ x: p.x / scale, y: p.y / scale })) : null;
-  }
-
-  /** Read quality of the card in view with this camera (best of both orientations), or null if no card. */
-  private measureCard(): { score: number; quality: Quality } | null {
-    const quad = this.findQuad();
-    if (!quad) return null;
-    let best: { score: number; quality: Quality } | null = null;
-    for (const q of [quad, flipQuad(quad)]) {
-      const geom = this.geometryFor(q);
-      if (!geom) continue;
-      const b = geom.roiBox(this.collectorRoi);
-      const quality = geom.quality(this.grabber.region(b.x, b.y, b.w, b.h), this.collectorRoi);
-      const score = cameraScore(quality);
-      if (!best || score > best.score) best = { score, quality };
-    }
-    return best;
-  }
-
-  /**
-   * Best camera: opens every back camera in turn, measures how well it sees the card's collector
-   * line (focus, contrast, glare, pixels per mm), keeps the best one and finds the corners with it.
-   */
-  private async findBestCamera() {
-    if (this.detecting) return;
-    const cams = backCameras(await Camera.listCameras().catch(() => []));
-    if (cams.length < 2) {
-      toast('Only one back camera is available — nothing to compare.', 3000);
-      return;
-    }
-    this.detecting = true;
-    this.bestBtn.disabled = this.autoBtn.disabled = true;
-    const before = this.deviceId();
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-    const results: { id: string; label: string; score: number; quality: Quality }[] = [];
-    try {
-      for (const [i, cam] of cams.entries()) {
-        this.busyText = `Testing camera ${i + 1}/${cams.length}${cam.label ? `: ${cam.label}` : ''}…`;
-        try {
-          await this.switchCamera(cam.deviceId);
-        } catch {
-          continue; // a camera that cannot be opened is simply skipped
-        }
-        await wait(1500); // focus and exposure settle
-        const m = this.measureCard();
-        if (m) results.push({ id: cam.deviceId, label: cam.label, ...m });
-      }
-      results.sort((a, b) => b.score - a.score);
-      const best = results[0];
-      if (!best) {
-        await this.switchCamera(before).catch(() => undefined);
-        toast('No camera found a card — place one card in the zone and try again.', 3500);
-        return;
-      }
-      this.busyText = 'Finding the card…';
-      await this.switchCamera(best.id);
-      this.buildZoom();
-      await wait(1200);
-      this.corners = [];
-      this.detecting = false;
-      await this.autoDetect(true);
-      const word = best.quality.overall === 'good' ? 'Good' : best.quality.overall === 'ok' ? 'OK' : 'Poor';
-      toast(`Best camera: ${best.label || 'camera ' + (cams.findIndex((c) => c.deviceId === best.id) + 1)} (read quality ${word}). Save to keep it.`, 4000);
-    } catch (e) {
-      toast(`Camera check failed: ${e instanceof Error ? e.message : e}`, 3500);
-      await this.switchCamera(before).catch(() => undefined);
-    } finally {
-      this.busyText = '';
-      this.detecting = false;
-      this.bestBtn.disabled = this.autoBtn.disabled = false;
-    }
   }
 
   /** How readable the collector line is with this orientation (set + number found ≫ confidence). */
@@ -508,9 +416,8 @@ export class CalibrationView {
       ctx.fillText(String(i + 1), p.x + 13, p.y - 13);
     });
 
-    this.hint.textContent = this.busyText
-      ? this.busyText
-      : n < 4
+    this.hint.textContent =
+      n < 4
         ? n === 0
           ? 'Press Auto to find the card, or tap its top-left corner (title side = top).'
           : `Tap the card's ${LABELS[n].toLowerCase()} corner (${n + 1}/4). Top = title side.`
@@ -518,7 +425,6 @@ export class CalibrationView {
           ? 'Drag points to fine-tune.'
           : 'Corners must form a convex card shape in order TL → TR → BR → BL. Reset and try again.';
     this.saveBtn.disabled = !geom;
-    this.flipBtn.hidden = n !== 4;
 
     // Magnifier while dragging
     if (this.drag) {

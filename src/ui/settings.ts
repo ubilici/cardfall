@@ -8,8 +8,6 @@ import { h } from './dom';
 export class SettingsView {
   readonly el: HTMLElement;
   private body = h('div', { class: 'settings-body' });
-  /** Live camera picture next to the zoom slider (the scanner view is covered by this panel). */
-  private preview = h('video', { class: 'cam-preview', muted: true, playsInline: true, autoplay: true });
 
   constructor(
     private settings: Settings,
@@ -17,7 +15,6 @@ export class SettingsView {
     private onChange: (s: Settings, cameraChanged: boolean) => void,
     onClose: () => void,
     private onOpenLog: () => void,
-    private onZoom: (zoom: number) => void,
   ) {
     this.el = h(
       'section',
@@ -56,7 +53,6 @@ export class SettingsView {
         ),
       ),
       this.camera.label ? h('p', { class: 'muted small' }, `In use: ${this.camera.label}`) : '',
-      this.zoomControl(),
       h('h3', {}, 'New scans'),
       h(
         'label',
@@ -221,35 +217,5 @@ export class SettingsView {
 
   hide() {
     this.el.hidden = true;
-    this.preview.srcObject = null;
-  }
-
-  private zoomControl(): Node | string {
-    const z = this.camera.caps.zoom;
-    if (!this.camera.stream) return '';
-    if (!z) return h('p', { class: 'muted small' }, 'This camera has no zoom in the browser. For a closer picture try another camera above, or Calibrate → Best camera.');
-    this.preview.srcObject = this.camera.stream;
-    void this.preview.play().catch(() => undefined);
-    const max = Math.min(z.max, 5);
-    const now = Math.min(max, Math.max(z.min, this.camera.zoom ?? z.min));
-    const out = h('span', { class: 'val' }, `${now.toFixed(1)}×`);
-    const input = h('input', {
-      type: 'range',
-      min: z.min,
-      max,
-      step: z.step,
-      value: now,
-      oninput: () => {
-        out.textContent = `${(+input.value).toFixed(1)}×`;
-        this.onZoom(+input.value);
-      },
-    });
-    return h(
-      'div',
-      { class: 'zoom-box' },
-      this.preview,
-      h('label', { class: 'slider' }, h('span', {}, 'Zoom'), input, out),
-      h('p', { class: 'muted small' }, 'The scanning zone follows the zoom. Check it with Calibrate if the boxes drift.'),
-    );
   }
 }
