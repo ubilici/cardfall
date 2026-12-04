@@ -49,13 +49,14 @@ try {
   const pct = (n) => (s.withTruth ? `${Math.round((n / s.withTruth) * 100)}%` : '—');
   console.log(`${s.entries} scans replayed, ${s.withTruth} with a known card`);
   console.log(`set ${pct(s.set)} · number ${pct(s.number)} · both ${pct(s.both)} · foil ${pct(s.foil)}`);
-  console.log(`foil: ${s.foilConfusion.tp} found, ${s.foilConfusion.fn} missed, ${s.foilConfusion.fp} false alarms, ${s.foilConfusion.tn} correct non-foil`);
-  console.log(`star scores foil:     ${s.starScores.foil.map((x) => x.toFixed(2)).join(' ') || '—'}`);
-  console.log(`star scores non-foil: ${s.starScores.nonfoil.map((x) => x.toFixed(2)).join(' ') || '—'}`);
+  const c = s.foilConfusion;
+  console.log(`foil: ${c.tp} found, ${c.fn} missed, ${c.fp} false alarms, ${c.tn} correct non-foil, ${c.unsure} asked`);
+  console.log(`star evidence foil:     ${s.evidence.foil.map((x) => x.toFixed(2)).join(' ') || '—'}`);
+  console.log(`star evidence non-foil: ${s.evidence.nonfoil.map((x) => x.toFixed(2)).join(' ') || '—'}`);
   const wrong = res.rows.filter((r) => r.truth && !(r.setOk && r.numberOk && r.foilOk));
   if (wrong.length) console.log(`\n${wrong.length} misread:`);
   for (const r of wrong) {
-    console.log(`- ${r.truth.set.toUpperCase()} #${r.truth.number}${r.truth.foil ? ' ★' : ''} read as ${r.read.set ?? '?'} #${r.read.number ?? '?'}${r.read.foil ? ' ★' : ''}`);
+    console.log(`- ${r.truth.set.toUpperCase()} #${r.truth.number}${r.truth.foil ? ' ★' : ''} read as ${r.read.set ?? '?'} #${r.read.number ?? '?'}${r.read.unsure ? ' ★?' : r.read.foil ? ' ★' : ''}`);
     for (const t of r.texts) console.log(`    ${t.replace(/\n/g, ' / ')}`);
   }
   if (jsonOut) writeFileSync(jsonOut, JSON.stringify(res, null, 1));

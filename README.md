@@ -70,7 +70,11 @@ thresholds — which needs debug exports from real sessions (see
   codes such as `BN` / `85` for `EN` are tolerated) → `GET /cards/{set}/{number}`.
   Fallback: title OCR → `/cards/named?fuzzy` → printing picker when several printings match.
 - **Foil** — read from the *shape* of the separator glyph (• disc = non-foil, ★ star = foil), because OCR
-  usually drops it. Only a clear star counts as foil (a false foil inflates the value); detection can be
+  usually drops or garbles it: the glyph is matched against rendered ★ and • templates (several sizes, blurs
+  and sub-pixel shifts), also when OCR glued it to the set code or language (`DOM*EN`). The collector crop is
+  averaged over 4 frames at capture (less sensor noise). When ★ vs • stays unclear (blur, tiny glyph, nothing
+  measurable between set code and language) and the printing exists both ways, the review window asks
+  **Foil?** with one-tap *Foil* / *Non-foil* and waits for the answer instead of guessing. Detection can be
   switched off in Settings.
 - **Snapshot & review** — flash, shutter blades and click; the card pops in large, foils get an animated
   holographic shimmer. Prices: Cardmarket (EUR), TCGplayer (USD), Card Kingdom (USD, with its buylist as
@@ -157,8 +161,8 @@ offline mode and Card Kingdom buylist. `@playwright/test` is pinned to 1.63.0.
 
 `replay.html` (deployed at `…/cardfall/replay.html`) loads a debug export, re-runs OCR, parsing and foil
 detection on the stored crops and scores them against each scan's final card (your corrections count as the
-truth). It reports set/number/foil accuracy and the ★ "star score" of foil vs non-foil cards — the foil
-threshold (0.30) should separate the two. Headless:
+truth). It reports set/number/foil accuracy, how often it would ask "Foil?", and the ★ template *evidence*
+of foil vs non-foil cards (> 0 star, < 0 bullet; ±0.5 decides, in between it asks). Headless:
 
 ```bash
 npm run build

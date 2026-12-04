@@ -669,6 +669,33 @@ select {
   font-weight: 700;
   border: none;
 }
+/* "Foil?" question when ★ vs • was unclear: answered with one tap. */
+.foil-ask {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--ok);
+  border-radius: 12px;
+  background: rgba(255, 209, 102, 0.12);
+}
+.foil-ask-q {
+  color: var(--ok);
+  font-weight: 700;
+  font-size: 18px;
+  padding-right: 4px;
+}
+.foil-ask button {
+  padding: 10px 8px;
+  font-weight: 700;
+}
+.foil-ask .foil-yes {
+  background: var(--foil);
+  color: #000;
+  border: none;
+}
 .badge.failed {
   color: var(--bad);
 }

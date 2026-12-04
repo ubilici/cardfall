@@ -9,12 +9,12 @@ import { fileURLToPath } from 'node:url';
 
 export const CACHE = join(dirname(fileURLToPath(import.meta.url)), '.cache');
 /** Bump when the scenes change so cached feeds are rebuilt. */
-const SCENE_VERSION = 3;
+const SCENE_VERSION = 4;
 const W = 720;
 const H = 1280;
 
 export interface SceneOptions {
-  /** Separator between set code and language: "•" non-foil, "★" foil. */
+  /** Separator between set code and language: "•" non-foil, "★" foil, "" none (unreadable → "Foil?"). */
   sep?: string;
   /** No collector line (pre-2015 frame): forces the name fallback. */
   noCollector?: boolean;
@@ -55,6 +55,7 @@ function html(cardY: number, show: boolean, o: SceneOptions) {
 export const FEEDS: Record<string, SceneOptions> = {
   'dot-720.mjpeg': { sep: '•', stillFrames: 240 },
   'star-1080.mjpeg': { sep: '★', scale: 1.5 },
+  'nosep-720.mjpeg': { sep: '' },
   'old-720.mjpeg': { noCollector: true },
   'upside-down-720.mjpeg': { upsideDown: true, stillFrames: 30 },
 };

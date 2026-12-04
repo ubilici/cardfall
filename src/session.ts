@@ -23,6 +23,8 @@ export interface ScanEntry {
   };
   finish: Finish;
   foilRead?: boolean;
+  /** ★ vs • was unclear, so the review asked the user. */
+  foilUnsure?: boolean;
   prices?: { eur: string | null; usd: string | null };
   /** True once the user corrected set/number/foil/printing. */
   edited: boolean;
@@ -90,6 +92,7 @@ export function entryFromRecognition(id: string, thumb: string, r: Recognition):
     card: r.card ? cardSummary(r.card) : undefined,
     finish: r.finish,
     foilRead: r.foilRead,
+    foilUnsure: r.foilUnsure || undefined,
     prices: r.card ? pricesFor(r.card, r.finish) : undefined,
     edited: false,
     thumb,

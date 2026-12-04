@@ -34,6 +34,8 @@ export class ReviewView {
   private card: ScryCard | undefined;
   private finish: Finish = 'nonfoil';
   private editing = false;
+  /** Waiting for the user to answer "Foil?" (★ vs • was unclear). */
+  private asking = false;
   /** Card Kingdom prices by "id|finish" (undefined key = not loaded yet). */
   private ckCache = new Map<string, { retail: number | null; buylist: number | null }>();
   private ckPending = new Set<string>();
@@ -66,6 +68,7 @@ export class ReviewView {
     this.card = rec.card;
     this.finish = rec.finish;
     this.editing = false;
+    this.asking = false;
     this.lastSound = '';
     this.el.hidden = false;
     this.el.classList.remove('flash');
@@ -77,12 +80,52 @@ export class ReviewView {
       this.stopTimer();
     } else {
       this.pop = true;
-      this.render();
-      if (rec.status === 'failed') playFail();
-      else this.playPrice();
-      this.startTimer(rec.status === 'failed' ? Math.max(duration * 2, 3000) : duration);
+      if (rec.status === 'matched' && this.needsFoilAnswer(rec.card)) this.ask();
+      else {
+        this.render();
+        if (rec.status === 'failed') playFail();
+        else this.playPrice();
+        this.startTimer(rec.status === 'failed' ? Math.max(duration * 2, 3000) : duration);
+      }
     }
     return new Promise((r) => (this.resolve = r));
+  }
+
+  // ---- "Foil?" question ------------------------------------------------------------------
+
+  /** ★ vs • was unclear and this printing exists both ways: the user decides (no silent non-foil). */
+  private needsFoilAnswer(card: ScryCard | undefined) {
+    const f = card?.finishes ?? [];
+    return !!this.rec.foilUnsure && f.includes('nonfoil') && f.some((x) => x !== 'nonfoil');
+  }
+
+  /** Shows the question; the timer waits and capture pauses until it is answered. */
+  private ask() {
+    this.asking = true;
+    this.stopTimer();
+    this.onInteract(true);
+    this.render();
+  }
+
+  private answer(foil: boolean) {
+    if (!this.card) return;
+    this.asking = false;
+    this.finish = finishFor(this.card, foil);
+    this.applyCard(this.card, false);
+    this.onInteract(false);
+    this.render();
+    this.playPrice();
+    this.startTimer(800);
+  }
+
+  private foilQuestion() {
+    return h(
+      'div',
+      { class: 'foil-ask' },
+      h('span', { class: 'foil-ask-q' }, 'Foil?'),
+      h('button', { class: 'foil-yes', onclick: () => this.answer(true) }, 'Foil'),
+      h('button', { class: 'foil-no', onclick: () => this.answer(false) }, 'Non-foil'),
+    );
   }
 
   // ---- timer ----------------------------------------------------------------------------
@@ -109,8 +152,9 @@ export class ReviewView {
 
   private finishReview(removed: boolean) {
     this.stopTimer();
-    if (this.editing) this.onInteract(false);
+    if (this.editing || this.asking) this.onInteract(false);
     this.editing = false;
+    this.asking = false;
     this.el.classList.remove('editing');
     const img = this.el.querySelector<HTMLImageElement>('.card-img:not(.missing) img');
     const fly = !removed && this.card && img ? { src: img.src, rect: img.getBoundingClientRect() } : undefined;
@@ -173,8 +217,9 @@ export class ReviewView {
                 this.ckCell(c!),
               )
             : null,
+          this.asking && !this.editing ? this.foilQuestion() : null,
           this.showDebug ? this.debugView() : null,
-          this.editing ? this.editor() : h('div', { class: 'tap-hint' }, 'Tap to edit'),
+          this.editing ? this.editor() : this.asking ? null : h('div', { class: 'tap-hint' }, 'Tap to edit'),
         ),
       ),
     );
@@ -243,6 +288,8 @@ export class ReviewView {
   private openEditor() {
     if (!this.isOpen || this.editing) return;
     this.editing = true;
+    // The editor's finish buttons answer the "Foil?" question too.
+    this.asking = false;
     this.stopTimer();
     this.onInteract(true);
     this.el.classList.add('editing');
@@ -388,6 +435,7 @@ export class ReviewView {
                   this.entry.method = 'picked';
                   this.onInteract(false);
                   this.pop = true;
+                  if (this.needsFoilAnswer(c)) return this.ask();
                   this.render();
                   this.playPrice();
                   this.startTimer(800);

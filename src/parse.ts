@@ -42,6 +42,10 @@ export interface ParsedCollector {
   lang?: string;
   /** undefined = separator not readable. */
   foil?: boolean;
+  /** Set by the separator shape check: a glyph is there but ★ vs • is unclear. */
+  foilUnsure?: boolean;
+  /** The foil flag comes from the separator shape check (not from the OCR text). */
+  foilByShape?: boolean;
   separator?: string;
 }
 

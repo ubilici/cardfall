@@ -250,6 +250,9 @@ export interface BlobShape {
   h: number;
   /** Blob size relative to the text height. */
   relSize: number;
+  /** Bounding box top-left in image pixels. */
+  x: number;
+  y: number;
 }
 
 /**
@@ -337,5 +340,5 @@ export function largestBlob(g: GrayImage, x0: number, y0: number, x1: number, y1
   const maxRow = Math.max(...rows);
   const top = rows.slice(0, Math.max(1, Math.round(h * 0.3)));
   const topRatio = top.reduce((a, b) => a + b, 0) / top.length / Math.max(1, maxRow);
-  return { fill: bestCount / (w * h), topRatio, w, h, relSize: Math.max(w, h) / Math.max(1, textH) };
+  return { fill: bestCount / (w * h), topRatio, w, h, x: bx0, y: by0, relSize: Math.max(w, h) / Math.max(1, textH) };
 }

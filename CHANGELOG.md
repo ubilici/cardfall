@@ -4,6 +4,25 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.10.0] — 2026-12-04
+
+### Added
+- **Foil?** question in the review window: when ★ vs • can't be told apart (blur, a tiny glyph, nothing measurable
+  between set code and language) and the printing exists both as foil and non-foil, the review asks with one-tap
+  *Foil* / *Non-foil* buttons and waits (capture paused) instead of silently saving a non-foil. Also after
+  picking a printing. The scan log records that it asked.
+
+### Changed
+- Foil detection matches the separator glyph against rendered ★ and • templates (several sizes, blurs and
+  sub-pixel shifts, normalised cross-correlation) instead of fill / top-width ratios, which mistook blurred
+  stars for bullets.
+- The collector crop is averaged over 4 video frames at capture (stops early if anything moves): less noise on the
+  tiny glyph.
+- The separator is also measured when OCR glues it to the set code or language (`DOM*EN`, `DOM*`, `*EN`) or reads
+  it as a lone letter (`DOM o EN`). When one OCR pass matched the card but the glyph was unclear, the second pass
+  is run for the foil read only; passes that disagree count as unclear.
+- Replay tool: reports how often it would ask and the ★ evidence per card instead of the old star score.
+
 ## [0.9.1] — 2026-12-04
 
 ### Changed

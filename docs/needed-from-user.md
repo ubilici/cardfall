@@ -4,7 +4,7 @@ Things Claude needs from the project owner to move Cardfall forward. Tick finish
 Claude keeps this list up to date. Send everything as a **file attachment** in the chat.
 This repository is public: no personal data goes into this file.
 
-Last updated: 2026-12-02
+Last updated: 2026-12-04
 
 ---
 
@@ -30,10 +30,11 @@ Last updated: 2026-12-02
      - a few **old-frame** cards (pre-2015, no set code printed),
      - different sets; **The List**, **promo**, **Secret Lair** and white-bordered cards if you have them.
   3. **Correct every misread** in the review window and press Done — your corrections are the ground truth.
-     Make sure foil / non-foil is right; fix it if not.
+     Make sure foil / non-foil is right; fix it if not. When the app asks **Foil?**, answer it correctly —
+     those answers show how often it is unsure.
   4. **Don't delete** bad captures (empty zone, a hand, …) — they are data too.
   5. Scan log → Export debug JSON.
-- **Why:** read regions, the foil (★) threshold, quality thresholds and empty-zone detection were tuned on
+- **Why:** read regions, the foil (★) evidence threshold, quality thresholds and empty-zone detection were tuned on
   synthetic cards; they need measuring on real ones (with the `replay.html` tool).
 - **Privacy:** it contains only crops of the card area, a small photo of the card zone, browser info, camera
   name/resolution and app settings. No location, names or account data. Anything else in the camera view
