@@ -23,8 +23,10 @@ export interface ScanEntry {
   };
   finish: Finish;
   foilRead?: boolean;
-  /** ★ vs • was unclear, so the review asked the user. */
+  /** ★ vs • was unclear (the review asks when the printing exists both as foil and non-foil). */
   foilUnsure?: boolean;
+  /** Set/number match whose title read as another card: the review asked "Is this …?". */
+  nameCheck?: { read: string; similarity: number; alt?: string };
   prices?: { eur: string | null; usd: string | null };
   /** True once the user corrected set/number/foil/printing. */
   edited: boolean;
@@ -93,6 +95,7 @@ export function entryFromRecognition(id: string, thumb: string, r: Recognition):
     finish: r.finish,
     foilRead: r.foilRead,
     foilUnsure: r.foilUnsure || undefined,
+    nameCheck: r.nameCheck ? { read: r.nameCheck.read, similarity: r.nameCheck.similarity, alt: r.nameCheck.alt?.name } : undefined,
     prices: r.card ? pricesFor(r.card, r.finish) : undefined,
     edited: false,
     thumb,

@@ -23,6 +23,7 @@ import {
   type Quality,
 } from './imageproc';
 import { ocrCollector, ocrTitle, type OcrResult, type OcrWord } from './ocr';
+import { cardNames, NAME_MATCH, titleSimilarity, titleUsable } from './namecheck';
 import { foilVerdict, matchSeparator } from './separator';
 import { cleanTitle, parseCollectorText, PRINTED_LANGS, type ParsedCollector } from './parse';
 import { cardBySetNumber, cardNamedFuzzy, knownSetCodes, printsOf, type Finish, type ScryCard } from './scryfall';
@@ -189,6 +190,8 @@ export interface Recognition {
   foilRead?: boolean;
   /** The separator was there but ★ vs • was unclear and the printing exists in both: ask the user. */
   foilUnsure?: boolean;
+  /** Set/number match whose title reads as another card: confirm before adding. `alt` = the card the title names. */
+  nameCheck?: { read: string; similarity: number; alt?: ScryCard };
   parsed: ParsedCollector;
   ocr: { collector: (OcrResult & { pass: string })[]; title?: OcrResult; titleQuery?: string };
   quality: Quality;
@@ -415,7 +418,50 @@ export async function recognize(cap: Capture, opts: { detectFoil?: boolean } = {
     return p;
   };
 
+  // Title OCR, at most once per capture: name check after a set/number match, or the fallback search.
+  // Started while Scryfall is being asked, so it mostly runs in the shadow of the network request.
+  let titleRead: Promise<{ tr: OcrResult; query: string }> | null = null;
+  const readTitle = () =>
+    (titleRead ??= (async () => {
+      const titleRaw = geom.warpForOcr(cap.title, cal.titleRoi);
+      const titleNorm = normalizeForOcr(titleRaw);
+      const titleCanvas = grayToCanvas(pad(titleNorm.img, 16));
+      rec.crops.title = titleCanvas.toDataURL('image/png');
+      const tr = await ocrTitle(titleCanvas);
+      rec.ocr.title = tr;
+      const query = cleanTitle(tr.text);
+      rec.ocr.titleQuery = query;
+      log.push(`Title OCR ${tr.ms} ms, conf ${Math.round(tr.confidence)}: ${JSON.stringify(tr.text)} → "${query}"`);
+      return { tr, query };
+    })());
+
+  /** Set/number match: does the title agree? A clear mismatch (misread number or set) is asked about. */
+  const checkName = async (card: ScryCard) => {
+    try {
+      const { tr, query } = await readTitle();
+      if (rec.parsed.lang && PRINTED_LANGS[rec.parsed.lang] && PRINTED_LANGS[rec.parsed.lang] !== 'en') {
+        log.push(`Name check skipped: printed in ${rec.parsed.lang}.`);
+        return;
+      }
+      if (!titleUsable(query, tr.confidence)) {
+        log.push('Name check skipped: title not read clearly.');
+        return;
+      }
+      const sim = titleSimilarity(query, cardNames(card));
+      log.push(`Name check: "${query}" vs "${card.name}" → ${Math.round(sim * 100)}%`);
+      if (sim >= NAME_MATCH) return;
+      // The title probably names the right card: look for it in the same set.
+      const alt = await cardNamedFuzzy(query, card.set).catch(() => null);
+      const altOk = alt && alt.id !== card.id && titleSimilarity(query, cardNames(alt)) >= NAME_MATCH;
+      log.push(`  mismatch → asking${altOk ? `; title search in ${card.set.toUpperCase()} → ${alt.name} #${alt.collector_number}` : ''}`);
+      rec.nameCheck = { read: query, similarity: sim, alt: altOk ? alt : undefined };
+    } catch (e) {
+      log.push(`Name check failed: ${e instanceof Error ? e.message : e}`);
+    }
+  };
+
   const finish = async (card: ScryCard, method: Recognition['method']) => {
+    if (method === 'set-number') await checkName(card);
     const both = (card.finishes ?? []).includes('nonfoil') && (card.finishes ?? []).some((f) => f !== 'nonfoil');
     // Matched after one pass but the star/bullet was unclear: the other pass may settle it.
     if (both && rec.parsed.foilUnsure && parses.length < passes.length) {
@@ -434,8 +480,9 @@ export async function recognize(cap: Capture, opts: { detectFoil?: boolean } = {
     rec.status = 'matched';
     rec.finish = finishFor(card, rec.parsed.foil);
     rec.foilRead = rec.parsed.foil;
-    rec.foilUnsure = detectFoil && both && rec.parsed.foil === undefined && !!rec.parsed.foilUnsure;
-    if (rec.foilUnsure) log.push('Foil: unsure → asking.');
+    // Kept even for single-finish printings: the review may still switch to another printing.
+    rec.foilUnsure = detectFoil && rec.parsed.foil === undefined && !!rec.parsed.foilUnsure;
+    if (rec.foilUnsure && both) log.push('Foil: unsure → asking.');
     rec.ms = Math.round(performance.now() - t0);
     return rec;
   };
@@ -444,6 +491,7 @@ export async function recognize(cap: Capture, opts: { detectFoil?: boolean } = {
     for (let i = 0; i < passes.length; i++) {
       const p = await runPass(i);
       if (p.setCandidates.length && p.numberCandidates.length) {
+        void readTitle().catch(() => {});
         const card = await lookupBySetNumber(p, log);
         if (card) return await finish(card, 'set-number');
       }
@@ -456,15 +504,7 @@ export async function recognize(cap: Capture, opts: { detectFoil?: boolean } = {
     if (rec.parsed.lang && PRINTED_LANGS[rec.parsed.lang] !== 'en') log.push(`Printed language ${rec.parsed.lang}: using the English printing for prices.`);
 
     // --- 2. Title fallback ------------------------------------------------------------
-    const titleRaw = geom.warpForOcr(cap.title, cal.titleRoi);
-    const titleNorm = normalizeForOcr(titleRaw);
-    const titleCanvas = grayToCanvas(pad(titleNorm.img, 16));
-    rec.crops.title = titleCanvas.toDataURL('image/png');
-    const tr = await ocrTitle(titleCanvas);
-    rec.ocr.title = tr;
-    const query = cleanTitle(tr.text);
-    rec.ocr.titleQuery = query;
-    log.push(`Title OCR ${tr.ms} ms, conf ${Math.round(tr.confidence)}: ${JSON.stringify(tr.text)} → "${query}"`);
+    const { tr, query } = await readTitle();
     // Nothing readable anywhere: most likely no card in the zone (stack removed, a hand, …).
     // Real cards give a confident title (~90) even when the collector line fails.
     const markIfEmpty = () => {

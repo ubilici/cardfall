@@ -69,6 +69,11 @@ thresholds — which needs debug exports from real sessions (see
   corrected against Scryfall's set list (the set code is expected at the start of its line; garbled language
   codes such as `BN` / `85` for `EN` are tolerated) → `GET /cards/{set}/{number}`.
   Fallback: title OCR → `/cards/named?fuzzy` → printing picker when several printings match.
+- **Name check** — after a set code + number match, the title is read too (while Scryfall answers, so it adds
+  little time) and compared with the card's name (OCR slips, junk around the name and either face of a
+  double-faced card are tolerated). If it clearly names another card — a misread number or set code — the
+  review asks **Is this …?** before adding: *Yes*, the card the title names in the same set (if found), or
+  *Edit*. Skipped for non-English prints and titles that weren't read clearly.
 - **Foil** — read from the *shape* of the separator glyph (• disc = non-foil, ★ star = foil), because OCR
   usually drops or garbles it: the glyph is matched against rendered ★ and • templates (several sizes, blurs
   and sub-pixel shifts), also when OCR glued it to the set code or language (`DOM*EN`). The collector crop is

@@ -4,6 +4,15 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.11.0] — 2026-12-04
+
+### Added
+- **Name check:** after a card is found by set code + collector number, the title is read as well (started while
+  Scryfall answers) and compared with the card's name. When it clearly names another card (a misread number or
+  set code), the review asks **Is this …?** before adding — *Yes*, the card the title names in the same set (when
+  Scryfall finds it), or *Edit* — and waits, capture paused. Non-English prints and unclear titles are not
+  checked. The scan log records the comparison.
+
 ## [0.10.0] — 2026-12-04
 
 ### Added

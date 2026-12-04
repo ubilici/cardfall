@@ -696,6 +696,30 @@ select {
   color: #000;
   border: none;
 }
+.name-ask {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.name-ask-q {
+  color: var(--ok);
+  font-size: 17px;
+}
+.name-ask-q b {
+  color: var(--text);
+}
+.name-ask-read {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.name-ask-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.name-ask-btns button {
+  flex: 1 1 auto;
+}
 .badge.failed {
   color: var(--bad);
 }
