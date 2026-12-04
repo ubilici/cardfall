@@ -1,7 +1,7 @@
 // Calibration: tap the card's four corners on the live view (TL → TR → BR → BL, title side = top),
 // fine-tune by dragging (relative drag + magnifier), check the rectified ROIs and their quality.
 
-import { FrameGrabber, type Camera } from '../camera';
+import { DEFAULT_ZOOM, FrameGrabber, type Camera } from '../camera';
 import { isConvexQuad, rezoomPoints, type CardRect, type Point } from '../geometry';
 import { drawGray, normalizeForOcr, type Quality } from '../imageproc';
 import { detectCard, flipQuad } from '../cornerDetect';
@@ -156,35 +156,57 @@ export class CalibrationView {
     this.loop();
   }
 
+  /** Zoom: − value + (0.1 steps; hold to repeat). Greyed out when the camera has no zoom. */
   private buildZoom(saved?: number) {
     clear(this.zoomBox);
     const z = this.camera.caps.zoom;
-    const label = h('span', {}, 'Zoom');
+    const out = h('span', { class: 'val' }, '—');
+    const minus = h('button', { class: 'zoom-step', 'aria-label': 'Zoom out' }, '−');
+    const plus = h('button', { class: 'zoom-step', 'aria-label': 'Zoom in' }, '+');
+    this.zoomBox.append(h('span', { class: 'zoom-label' }, 'Zoom'), minus, out, plus);
     if (!z) {
       // Same layout without zoom support, so nothing jumps around.
-      this.zoomBox.append(label, h('input', { type: 'range', min: 0, max: 1, value: 0, disabled: true, title: 'This camera has no zoom in the browser' }), h('span', { class: 'val' }, '—'));
+      minus.disabled = plus.disabled = true;
+      this.zoomBox.title = 'This camera has no zoom in the browser';
       return;
     }
-    if (saved) this.camera.setZoom(saved).catch(() => undefined);
-    const max = Math.min(z.max, 5);
-    this.zoomNow = Math.min(max, Math.max(z.min, saved ?? this.camera.zoom ?? z.min));
-    const out = h('span', { class: 'val' }, this.zoomNow.toFixed(1) + '×');
-    const input = h('input', {
-      type: 'range',
-      min: z.min,
-      max,
-      step: z.step,
-      value: this.zoomNow,
-      oninput: () => {
-        const to = +input.value;
-        // Zoom scales the picture about its centre: the corners move with the card.
-        this.corners = rezoomPoints(this.corners, this.zoomNow, to, this.camera.width / 2, this.camera.height / 2);
-        this.zoomNow = to;
-        this.camera.setZoom(to).catch(() => undefined);
-        out.textContent = to.toFixed(1) + '×';
-      },
-    });
-    this.zoomBox.append(label, input, out);
+    this.zoomBox.title = '';
+    this.zoomNow = this.camera.clampZoom(saved ?? DEFAULT_ZOOM);
+    this.camera.setZoom(this.zoomNow).catch(() => undefined);
+    const show = () => {
+      out.textContent = `${this.zoomNow.toFixed(1)}×`;
+      minus.disabled = this.zoomNow <= this.camera.clampZoom(-Infinity);
+      plus.disabled = this.zoomNow >= this.camera.clampZoom(Infinity);
+    };
+    const step = (d: number) => {
+      const to = this.camera.clampZoom(this.zoomNow + d);
+      if (to === this.zoomNow) return;
+      // Zoom scales the picture about its centre: the corners move with the card.
+      this.corners = rezoomPoints(this.corners, this.zoomNow, to, this.camera.width / 2, this.camera.height / 2);
+      this.zoomNow = to;
+      this.camera.setZoom(to).catch(() => undefined);
+      show();
+    };
+    for (const [btn, d] of [
+      [minus, -0.1],
+      [plus, 0.1],
+    ] as const) {
+      let timer = 0;
+      const stop = () => clearTimeout(timer);
+      const repeat = (delay: number) => {
+        step(d);
+        timer = window.setTimeout(() => repeat(90), delay);
+      };
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        stop();
+        repeat(450); // one step now; holding keeps stepping
+      });
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, stop);
+      // Keyboard (Enter / Space) still works through click; pointer clicks are handled above.
+      btn.addEventListener('click', (e) => e.detail === 0 && step(d));
+    }
+    show();
   }
 
   close(cancelled = false) {

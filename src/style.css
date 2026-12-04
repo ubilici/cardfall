@@ -379,7 +379,7 @@ select {
   bottom: 0;
   max-height: 55%;
   overflow-y: auto;
-  background: rgba(22, 26, 34, 0.96);
+  background: var(--panel);
   border-top: 1px solid var(--line);
   border-radius: 16px 16px 0 0;
   padding: 14px 14px calc(env(safe-area-inset-bottom) + 14px);
@@ -1537,21 +1537,27 @@ input.switch:checked::before {
   white-space: nowrap;
 }
 .calib-zoom {
-  flex: 0 0 58%;
   display: grid;
-  grid-template-columns: auto 1fr 38px;
-  gap: 8px;
+  grid-template-columns: auto 40px 52px 40px;
+  gap: 6px;
   align-items: center;
   font-size: 13px;
 }
-.calib-zoom input {
-  width: 100%;
-  margin: 0;
+.calib-zoom .zoom-label {
+  color: var(--muted);
+}
+button.zoom-step {
+  width: 40px;
+  height: 36px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  touch-action: none;
 }
 .calib-zoom .val {
-  text-align: right;
+  text-align: center;
   font-variant-numeric: tabular-nums;
-  color: var(--muted);
+  font-weight: 600;
 }
 .calib-actions {
   display: grid;

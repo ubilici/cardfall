@@ -52,9 +52,10 @@ thresholds — which needs debug exports from real sessions (see
   The read regions (collector line, title) follow from the corners via a perspective transform and can be
   adjusted under *Details → Adjust read regions* (Details appears with **Advanced** on). Saved in
   `localStorage`. The calibrate button (frame icon) recalibrates and stays lit while calibrating.
-  The sheet keeps a fixed layout: hint + **Auto** on top, the quality label with the **Zoom** slider on its
+  The sheet keeps a fixed layout: hint + **Auto** on top, the quality label with **Zoom − 1.0× +** on its
   right, and **Cancel / Reset / Save** at the bottom. Zoom (where the camera supports it; greyed out otherwise)
-  scales the picture about its centre, so the corners move with the card.
+  starts at 1.0×, steps by 0.1 (hold to repeat) and scales the picture about its centre, so the corners move
+  with the card. The saved zoom is reapplied whenever the camera starts.
 - **Read-quality indicator** — focus (edge sharpness), contrast, glare and resolution (camera px per mm on
   the card) of the collector region, live in calibration and in the scan view.
 - **Motion detection** — low-res frame diff of the card zone; a capture fires once the zone has been still

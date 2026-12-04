@@ -1,5 +1,5 @@
 import './style.css';
-import { Camera, FrameGrabber } from './camera';
+import { Camera, DEFAULT_ZOOM, FrameGrabber } from './camera';
 import { MotionDetector, type MotionState } from './motion';
 import { addCopy, allItems, findCopy, formatMoney, loadInventory, onInventoryChange, removeCopy, totals } from './inventory';
 import { initOcr } from './ocr';
@@ -423,7 +423,8 @@ async function startCamera() {
   await camera.start(settings);
   torchBtn.hidden = !camera.caps.torch;
   layoutVideo();
-  if (calibration?.zoom && camera.caps.zoom) await camera.setZoom(calibration.zoom).catch(() => undefined);
+  // The calibrated zoom, else 1.0× (browsers may open a multi-lens camera at another zoom).
+  if (camera.caps.zoom) await camera.setZoom(camera.clampZoom(calibration?.zoom ?? DEFAULT_ZOOM)).catch(() => undefined);
   rebuildGeometry();
   if (!calibration) openCalibration();
   else if (geom) startMotion(true);

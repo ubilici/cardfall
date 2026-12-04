@@ -4,6 +4,17 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.9.1] — 2026-12-04
+
+### Changed
+- Calibration zoom: **−** and **+** buttons (0.1× steps, hold to repeat) on both sides of the value instead of a
+  slider.
+- Zoom defaults to 1.0× until a calibration saves another value; the camera is set to it on every start
+  (multi-lens phone cameras may otherwise open at another zoom).
+
+### Fixed
+- The scanner screen no longer shows through the calibration sheet behind a disabled button.
+
 ## [0.9.0] — 2026-12-03
 
 ### Added

@@ -1,5 +1,10 @@
 import type { Settings } from './store';
 
+/** Zoom used until calibration saves another one. */
+export const DEFAULT_ZOOM = 1;
+/** Highest zoom offered (digital zoom beyond this only blurs the text). */
+export const MAX_ZOOM = 5;
+
 export interface CameraCaps {
   torch: boolean;
   zoom?: { min: number; max: number; step: number };
@@ -73,6 +78,13 @@ export class Camera {
     if (!this.caps.torch) return;
     await this.apply({ torch: on });
     this.torchOn = on;
+  }
+
+  /** Zoom factor within what the camera allows, on the 0.1 grid of the zoom buttons. */
+  clampZoom(z: number): number {
+    const c = this.caps.zoom;
+    if (!c) return z;
+    return Math.min(Math.min(c.max, MAX_ZOOM), Math.max(c.min, Math.round(z * 10) / 10));
   }
 
   async setZoom(z: number) {

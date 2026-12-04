@@ -26,10 +26,11 @@ test('tapping the camera picture pauses automatic capture until tapped again', a
   await expect(page.locator('#pause-badge')).toBeHidden(); // the play sign fades out
 });
 
-test('calibration: zoom slider moves the corners with the picture; the button is lit meanwhile', async ({ page }) => {
-  // Chromium's fake camera has no zoom: pretend it has (1–4×).
+test('calibration: zoom starts at 1.0×, −/+ step by 0.1 and the corners follow; the button is lit meanwhile', async ({ page }) => {
+  // Chromium's fake camera has no zoom: pretend it has (1–4×) and opens at 2× like a multi-lens phone camera.
   await page.addInitScript(() => {
-    let zoom = 1;
+    let zoom = 2;
+    (window as unknown as { __zoom: () => number }).__zoom = () => zoom;
     const P = MediaStreamTrack.prototype;
     const caps = P.getCapabilities, sets = P.getSettings, apply = P.applyConstraints;
     P.getCapabilities = function () {
@@ -52,10 +53,11 @@ test('calibration: zoom slider moves the corners with the picture; the button is
   await page.click('#btn-calibrate');
   await expect(page.locator('#btn-calibrate')).toHaveClass(/\bon\b/);
   await expect(page.locator('.calib-actions button')).toHaveText(['Cancel', 'Reset', 'Save']);
-  await page.locator('.calib-zoom input[type=range]').evaluate((el: HTMLInputElement) => {
-    el.value = '2';
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-  });
+  await expect(page.locator('.calib-zoom .val')).toHaveText('1.0×');
+  expect(await page.evaluate(() => (window as unknown as { __zoom: () => number }).__zoom())).toBe(1);
+  await expect(page.locator('.calib-zoom button[aria-label="Zoom out"]')).toBeDisabled(); // already at the minimum
+  for (let i = 0; i < 10; i++) await page.click('.calib-zoom button[aria-label="Zoom in"]');
+  await expect(page.locator('.calib-zoom .val')).toHaveText('2.0×');
   await page.click('.calib-sheet button.save-btn');
   await expect(page.locator('#btn-calibrate')).not.toHaveClass(/\bon\b/);
   const cal = await page.evaluate(() => JSON.parse(localStorage.getItem('cardfall.calibration.v1')!));
