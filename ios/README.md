@@ -41,6 +41,26 @@ To run the app on your own phone from Xcode:
 1. Choose your team under *Signing & Capabilities*.
 2. Change the bundle id if `app.cardfall.scanner` is taken.
 
+### On your own iPhone without a paid developer account
+
+A free Apple ID is enough to run the app on your own phone (iOS 18+):
+
+1. Xcode → *Settings → Accounts → +*: add your Apple ID. This creates a *Personal Team*.
+2. *Cardfall* target → *Signing & Capabilities*:
+   - **Team:** your Personal Team.
+   - **Bundle Identifier:** something of your own, e.g. `app.cardfall.scanner.dev`. Leave `app.cardfall.scanner`
+     for the paid account's TestFlight builds.
+3. Connect the phone with a cable and trust the Mac. Turn on *Settings → Privacy & Security → Developer Mode*
+   on the phone; it restarts.
+4. Pick the phone as the run destination and press **⌘R**. If the phone says the developer is not trusted:
+   *Settings → General → VPN & Device Management* → your Apple ID → *Trust*.
+
+Limits of a free account:
+
+- The app stops opening after **7 days**. Run it from Xcode again; the inventory is kept.
+- At most 3 such apps can be on the phone at a time.
+- `xcodegen generate` resets the team and bundle id: set them again after regenerating.
+
 `swift test --package-path ios/CardfallCore` runs the core tests on macOS without a simulator.
 
 ## Vision replay (Tesseract vs Vision on real scans)
