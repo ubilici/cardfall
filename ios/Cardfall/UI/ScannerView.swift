@@ -12,7 +12,7 @@ struct ScannerView: View {
     var body: some View {
         ZStack {
             Theme.bg.ignoresSafeArea()
-            CameraPreview(session: app.camera.session, bridge: bridge)
+            preview
                 .ignoresSafeArea()
                 .overlay { ZoneOverlay(bridge: bridge).ignoresSafeArea().allowsHitTesting(false) }
                 .contentShape(Rectangle())
@@ -75,6 +75,27 @@ struct ScannerView: View {
             .environmentObject(app.inventory)
             .environmentObject(app.scanLog)
             .preferredColorScheme(.dark)
+        }
+    }
+
+    /// The camera picture, or in demo mode (screenshots, no camera) a still picture.
+    @ViewBuilder
+    private var preview: some View {
+        if let pic = app.demoPicture {
+            GeometryReader { g in
+                Image(uiImage: pic)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: g.size.width, height: g.size.height)
+                    .onAppear {
+                        bridge.demoPicture = pic.size
+                        bridge.demoView = g.size
+                    }
+                    .onChange(of: g.size) { _, s in bridge.demoView = s }
+            }
+            .background(Color.black)
+        } else {
+            CameraPreview(session: app.camera.session, bridge: bridge)
         }
     }
 

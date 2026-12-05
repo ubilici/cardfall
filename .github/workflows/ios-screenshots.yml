@@ -1,0 +1,103 @@
+name: iOS screenshots
+
+# Builds the app for an iPhone simulator, launches it with -demo (no camera: a still picture of a real card,
+# real Scryfall data; see ios/Cardfall/App/Demo.swift) and takes a screenshot of every screen it walks
+# through. The PNGs are the run's "ios-screenshots" artifact.
+
+on:
+  push:
+    paths: ['ios/Cardfall/**', 'ios/project.yml', '.github/workflows/ios-screenshots.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          ios = sorted((k for k in d if "iOS" in k), key=lambda k: [int(x) for x in k.split("iOS-")[-1].split("-")], reverse=True)
+          for k in ios:
+              phones = [x for x in d[k] if x["name"].startswith("iPhone")]
+              pro = [x for x in phones if "Pro" in x["name"] and "Max" not in x["name"]]
+              if phones:
+                  print((pro or phones)[0]["udid"]); sys.exit()
+          ')
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available | grep "$UDID"
+      - name: Build for the simulator
+        working-directory: ios
+        run: |
+          xcodegen generate
+          LOG="$RUNNER_TEMP/build.log"
+          if ! xcodebuild build -project Cardfall.xcodeproj -scheme Cardfall -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO > "$LOG" 2>&1; then
+            grep -E "error:" "$LOG" | sort -u | head -80
+            tail -n 80 "$LOG"
+            exit 1
+          fi
+      - name: Run the demo and take screenshots
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          set -e
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularMode active --cellularBars 4 --wifiBars 3
+          xcrun simctl ui "$UDID" appearance dark
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Debug-iphonesimulator/Cardfall.app)
+          xcrun simctl install "$UDID" "$APP"
+          BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+          xcrun simctl launch "$UDID" "$BUNDLE" -demo
+          DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)
+          DEMO="$DATA/Documents/demo"
+          mkdir -p screenshots
+          END=$((SECONDS + 300))
+          while [ $SECONDS -lt $END ]; do
+            for f in "$DEMO"/*.ready; do
+              [ -e "$f" ] || continue
+              [ -e "$f.done" ] && continue
+              name=$(basename "$f" .ready)
+              xcrun simctl io "$UDID" screenshot "screenshots/$name.png"
+              touch "$f.done"
+              echo "📸 $name"
+            done
+            if [ -e "$DEMO/finished" ]; then echo "Demo finished"; break; fi
+            if [ -e "$DEMO/failed" ]; then echo "::error::Demo failed: $(cat "$DEMO/failed")"; xcrun simctl io "$UDID" screenshot screenshots/failed.png; exit 1; fi
+            sleep 0.3
+          done
+          [ -e "$DEMO/finished" ] || { echo "::error::Demo timed out"; xcrun simctl io "$UDID" screenshot screenshots/timeout.png; exit 1; }
+          ls -la screenshots
+      - name: Screenshots in the log (JPEG, base64)
+        # For readers that cannot download artifacts: decode the lines between the markers.
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/jpg"
+          for f in screenshots/*.png; do
+            [ -e "$f" ] || continue
+            n=$(basename "$f" .png)
+            sips -s format jpeg -s formatOptions 82 -Z 1600 "$f" --out "$RUNNER_TEMP/jpg/$n.jpg" > /dev/null
+            echo "=====BEGIN $n.jpg====="
+            base64 -b 76 -i "$RUNNER_TEMP/jpg/$n.jpg"
+            echo "=====END $n.jpg====="
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-screenshots
+          path: screenshots/
+          retention-days: 30

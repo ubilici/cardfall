@@ -12,6 +12,9 @@ enum Config {
     /// Output density of OCR crops: ~24 px/mm puts the collector text at ~30 px cap height.
     static let ocrPxPerMm = VisionCollector.pxPerMm
     static let averageFrames = 4
+    /// `-demo` launch argument: no camera; the app shows a still picture and walks through its screens with
+    /// real Scryfall cards, so CI can take screenshots on a simulator (see Demo.swift).
+    static let demo = ProcessInfo.processInfo.arguments.contains("-demo")
 }
 
 /// Colours of the web app (dark theme).

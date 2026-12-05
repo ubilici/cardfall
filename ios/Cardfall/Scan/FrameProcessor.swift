@@ -74,6 +74,15 @@ final class FrameProcessor: @unchecked Sendable {
     /// Hands the next frame to `body` on the frame queue (e.g. for Auto calibration).
     func requestFrame(_ body: @escaping @Sendable (CVPixelBuffer) -> Void) { lock.withLock { _frameRequest = body } }
 
+    /// Demo mode (no camera): answers a pending frame request with a still frame. No motion detection runs.
+    func serveRequest(_ pb: CVPixelBuffer) {
+        let request = lock.withLock { () -> (@Sendable (CVPixelBuffer) -> Void)? in
+            defer { _frameRequest = nil }
+            return _frameRequest
+        }
+        request?(pb)
+    }
+
     private func sendState(_ s: MotionState) {
         let level = motion.level
         DispatchQueue.main.async { self.onState?(s, level) }

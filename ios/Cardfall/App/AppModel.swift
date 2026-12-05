@@ -54,6 +54,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var finding = false
     /// Free scan: the card outline the last tap found (normalised frame points), shown briefly.
     @Published private(set) var foundQuad: [Point]?
+    /// Demo mode: the still picture shown instead of the camera.
+    @Published private(set) var demoPicture: UIImage?
     private var foundTask: Task<Void, Never>?
 
     let camera = CameraController()
@@ -121,6 +123,10 @@ final class AppModel: ObservableObject {
     // MARK: Startup
 
     func start() async {
+        if Config.demo {
+            await Demo.run(self)
+            return
+        }
         do {
             try await startCamera()
             cameraError = nil
@@ -182,6 +188,7 @@ final class AppModel: ObservableObject {
 
     /// Starts the camera with the calibrated zoom and focus (Card drop) or the main lens and autofocus (Free scan).
     private func startCamera() async throws {
+        if Config.demo { return }
         let cal = freeMode ? nil : calibration
         try await camera.start(settings: settings, zoom: cal?.zoom, lensPosition: cal?.lensPosition)
     }
@@ -535,3 +542,34 @@ final class AppModel: ObservableObject {
         showToast("Restored \(inventory.inventory.copyCount) cards")
     }
 }
+
+// MARK: Demo (screenshots on a simulator; see Demo.swift)
+
+extension AppModel {
+    /// A still picture instead of the camera, calibrated on the card in it. `frame` is the landscape frame
+    /// the picture stands for (it is shown rotated upright, like the camera).
+    func demoStart(picture: UIImage, frame: (w: Int, h: Int), calibration cal: Calibration) {
+        demoPicture = picture
+        frameSize = frame
+        calibration = cal
+        Prefs.save(cal)
+        motionState = .idle
+        started = true
+        rebuildGeometry()
+        updateActive()
+    }
+
+    /// Shows a review as if the recognition had produced it.
+    func demoReview(entry: ScanEntry, rec: Recognition, thumb: Data) {
+        scanLog.add(entry)
+        shutter()
+        reviewQueue.append((entry, rec, thumb))
+        pumpReview()
+    }
+
+    /// The outline Free scan draws around the card it found.
+    func demoFound(_ quad: [Point]?) {
+        foundQuad = quad
+    }
+}
+
