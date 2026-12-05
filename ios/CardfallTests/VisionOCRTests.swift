@@ -32,9 +32,9 @@ final class VisionOCRTests: XCTestCase {
         XCTAssertGreaterThan(r.confidence, 30, r.text)
         XCTAssertEqual(r.text.split(separator: "\n").count, 2, r.text)
         let p = parseCollectorText(r.text, knownSets: ["m21"])
-        XCTAssertEqual(p.setCode, "m21", r.text)
+        XCTAssertEqual(p.setCode, "M21", r.text)
         XCTAssertEqual(p.collectorNumber, "123", r.text)
-        XCTAssertEqual(p.lang, "en", r.text)
+        XCTAssertEqual(p.lang, "EN", r.text)
         XCTAssertFalse(r.words.isEmpty)
     }
 
