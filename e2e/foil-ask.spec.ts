@@ -18,7 +18,7 @@ test('an unclear separator asks "Foil?" and waits for the answer', async ({ page
   await expect(ask).toBeVisible();
   expect(await inventory(page)).toHaveLength(0);
 
-  await ask.getByRole('button', { name: 'Foil', exact: true }).click();
+  await ask.getByRole('button', { name: 'Yes', exact: true }).click();
   await expect(review.locator('.badge.foil')).toHaveText('FOIL');
   await expect(page.locator('#c-count')).toHaveText(/^1 card$/, { timeout: 15_000 });
   const inv = await inventory(page);

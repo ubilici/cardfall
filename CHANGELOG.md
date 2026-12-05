@@ -19,13 +19,14 @@ Versions before 0.5.1 were assigned retroactively from the commit history; GitHu
   card instead of the camera. It then walks through its screens with real Scryfall cards. The
   **iOS screenshots** workflow runs this on an iPhone simulator and saves a screenshot of each screen.
 
-### Fixed
-- iOS: button labels (e.g. *Non-foil* in the Foil? question) and the counter's price totals no longer wrap onto
-  a second line (found in the first simulator screenshots).
-
 ### Changed
+- The **Foil?** question in the review is answered with **Yes** / **No** (was *Foil* / *Non-foil*), web and iOS.
 - iOS: Vision text recognition and the collector OCR passes moved into a `CardfallVision` library in the Swift
   package, shared by the app and the replay tool.
+
+### Fixed
+- iOS: button labels and the counter's price totals no longer wrap onto
+  a second line (found in the first simulator screenshots).
 
 ## [0.13.1] — 2026-12-05
 

@@ -92,7 +92,7 @@ TestFlight. Backups move between the web app and the iOS app.
   and sub-pixel shifts), also when OCR glued it to the set code or language (`DOM*EN`). The collector crop is
   averaged over 4 frames at capture (less sensor noise). When ★ vs • stays unclear (blur, tiny glyph, nothing
   measurable between set code and language) and the printing exists both ways, the review window asks
-  **Foil?** with one-tap *Foil* / *Non-foil* and waits for the answer instead of guessing. Detection can be
+  **Foil?** with one-tap *Yes* / *No* and waits for the answer instead of guessing. Detection can be
   switched off in Settings.
 - **Snapshot & review** — flash, shutter blades and click; the card pops in large, foils get an animated
   holographic shimmer. Prices: Cardmarket (EUR), TCGplayer (USD), Card Kingdom (USD, with its buylist as

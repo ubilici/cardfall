@@ -144,8 +144,8 @@ struct ReviewView: View {
     private var foilQuestion: some View {
         HStack(spacing: 8) {
             Text("Foil?").font(.subheadline.bold())
-            Button("Foil") { review.answerFoil(true) }.buttonStyle(PillButtonStyle(primary: true))
-            Button("Non-foil") { review.answerFoil(false) }.buttonStyle(PillButtonStyle())
+            Button("Yes") { review.answerFoil(true) }.buttonStyle(PillButtonStyle(primary: true))
+            Button("No") { review.answerFoil(false) }.buttonStyle(PillButtonStyle())
         }
         .padding(10)
         .background(Theme.ok.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))

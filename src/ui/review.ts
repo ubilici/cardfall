@@ -159,8 +159,8 @@ export class ReviewView {
       'div',
       { class: 'foil-ask' },
       h('span', { class: 'foil-ask-q' }, 'Foil?'),
-      h('button', { class: 'foil-yes', onclick: () => this.answer(true) }, 'Foil'),
-      h('button', { class: 'foil-no', onclick: () => this.answer(false) }, 'Non-foil'),
+      h('button', { class: 'foil-yes', onclick: () => this.answer(true) }, 'Yes'),
+      h('button', { class: 'foil-no', onclick: () => this.answer(false) }, 'No'),
     );
   }
 
