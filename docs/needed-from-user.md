@@ -8,32 +8,23 @@ Last updated: 2026-12-05
 
 ---
 
-## A. iOS app: App Store Connect setup (needed for the first TestFlight build)
+## A. iOS app: App Store Connect setup and first TestFlight build
 
-**Status:** Apple Developer Program enrollment submitted on 2026-12-05, waiting for Apple's approval. The
-steps below can start once the membership is active.
+**Status:** done. API key, bundle id, app record and the four GitHub secrets were delivered on 2026-12-05. The
+first build (0.15.1) was uploaded to TestFlight by GitHub Actions the same day. Every push to `main` that touches
+`ios/` or the version uploads a new build; the workflow can also be started by hand (Actions → iOS → Run workflow).
 
-The native iOS app (`ios/`) is built by GitHub Actions and uploaded to TestFlight. That needs four repository
-secrets and two one-time steps in Apple's portals. Full steps: [ios/README.md](../ios/README.md) →
-"One-time setup in Apple's portals".
-
-- [ ] **API key:** App Store Connect → Users and Access → Integrations → App Store Connect API → **Team key**
-  with the **Admin** role (needed so the build can create its own signing certificate).
-  Download the `.p8` file; it can only be downloaded once.
-- [ ] **Bundle id:** Apple Developer → Identifiers → new App ID `app.cardfall.scanner`. If you want another id,
-  tell Claude or set the repository variable `IOS_BUNDLE_ID`.
-- [ ] **App record:** App Store Connect → Apps → **+** → New App (iOS, that bundle id, a free name, e.g.
-  "Cardfall Scanner" if "Cardfall" is taken).
-- [ ] **GitHub secrets** (repository → Settings → Secrets and variables → Actions → New repository secret):
-  - `APPSTORE_KEY_ID`: the key's ID.
-  - `APPSTORE_ISSUER_ID`: the Issuer ID shown above the keys list.
-  - `APPSTORE_PRIVATE_KEY`: the whole `.p8` file content, including the BEGIN/END lines.
-  - `APPLE_TEAM_ID`: Apple Developer → Membership → Team ID (10 characters).
-- **Format:** the secrets go into GitHub yourself; **never paste them in the chat** (the repository is public).
-  Then just say "secrets are in".
-- **After that:** the next build on `main` appears in TestFlight in about 10–30 minutes. Add yourself as an
-  internal tester and install the app with the TestFlight app. Feedback on the iOS app works like the web
-  app's: the same debug export (Settings → Advanced → Scan log → Export) and the same observations list (§4).
+- [x] **API key**, **bundle id**, **app record**, **GitHub secrets** (`APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID`,
+  `APPSTORE_PRIVATE_KEY`, `APPLE_TEAM_ID`). Delivered 2026-12-05. Steps, for reference:
+  [ios/README.md](../ios/README.md) → "One-time setup in Apple's portals".
+- [ ] **Install the app from TestFlight and try it on your iPhone.**
+  1. App Store Connect → Apps → the app → **TestFlight**. The build appears after Apple's processing
+     (about 10–30 minutes). Export compliance is answered by the app itself (no non-exempt encryption).
+  2. **Internal Testing** → **+** → create a group, add yourself (your App Store Connect user).
+  3. On the iPhone: install **TestFlight** from the App Store, open the invitation e-mail (or TestFlight itself)
+     and install Cardfall.
+- **Feedback** on the iOS app works like the web app's: the same debug export (Settings → Advanced → Scan log →
+  Export) and the same observations list (§4).
 
 ## 0. Re-add the app to the Home Screen (once, since 0.6.1)
 
