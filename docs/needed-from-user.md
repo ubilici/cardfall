@@ -4,9 +4,33 @@ Things Claude needs from the project owner to move Cardfall forward. Tick finish
 Claude keeps this list up to date. Send everything as a **file attachment** in the chat.
 This repository is public: no personal data goes into this file.
 
-Last updated: 2026-12-04
+Last updated: 2026-12-05
 
 ---
+
+## A. iOS app: App Store Connect setup (needed for the first TestFlight build)
+
+The native iOS app (`ios/`) is built by GitHub Actions and uploaded to TestFlight. That needs four repository
+secrets and two one-time steps in Apple's portals. Full steps: [ios/README.md](../ios/README.md) →
+"One-time setup in Apple's portals".
+
+- [ ] **API key:** App Store Connect → Users and Access → Integrations → App Store Connect API → **Team key**
+  with the **Admin** role (needed so the build can create its own signing certificate).
+  Download the `.p8` file; it can only be downloaded once.
+- [ ] **Bundle id:** Apple Developer → Identifiers → new App ID `app.cardfall.scanner`. If you want another id,
+  tell Claude or set the repository variable `IOS_BUNDLE_ID`.
+- [ ] **App record:** App Store Connect → Apps → **+** → New App (iOS, that bundle id, a free name, e.g.
+  "Cardfall Scanner" if "Cardfall" is taken).
+- [ ] **GitHub secrets** (repository → Settings → Secrets and variables → Actions → New repository secret):
+  - `APPSTORE_KEY_ID`: the key's ID.
+  - `APPSTORE_ISSUER_ID`: the Issuer ID shown above the keys list.
+  - `APPSTORE_PRIVATE_KEY`: the whole `.p8` file content, including the BEGIN/END lines.
+  - `APPLE_TEAM_ID`: Apple Developer → Membership → Team ID (10 characters).
+- **Format:** the secrets go into GitHub yourself; **never paste them in the chat** (the repository is public).
+  Then just say "secrets are in".
+- **After that:** the next build on `main` appears in TestFlight in about 10–30 minutes. Add yourself as an
+  internal tester and install the app with the TestFlight app. Feedback on the iOS app works like the web
+  app's: the same debug export (Settings → Advanced → Scan log → Export) and the same observations list (§4).
 
 ## 0. Re-add the app to the Home Screen (once, since 0.6.1)
 

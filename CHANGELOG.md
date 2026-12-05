@@ -4,6 +4,25 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.12.0] — 2026-12-05
+
+### Added
+- **Native iOS app** (`ios/`, iOS 18+). It has the web app's features: drop-stand calibration with **Auto**,
+  motion capture with frame averaging, review with the *Is this …?* and *Foil?* questions, printing picker,
+  inventory with totals, Top 10, CSV export/import and backups (same file format as the web app), price
+  sounds, scan log and debug export.
+  - **Apple Vision** text recognition (the Live Text engine) instead of Tesseract, with a box for every word
+    for the ★ / • foil check.
+  - **Camera:** multi-lens device with automatic macro switching, 4K luma straight into motion detection and
+    OCR, and stabilisation off. Focus and exposure are metered on the collector line, and focus is locked
+    after calibration. Torch is supported.
+  - **Calibration** shows what OCR reads, live, while you place the corners, with a magnifier while dragging.
+    Auto uses Vision's rectangle detector.
+  - **Haptics** on capture, misses and jackpot cards.
+  - The logic is a Swift package (`CardfallCore`) ported one-to-one from the web app, with unit tests.
+  - GitHub Actions builds the app and tests it on a simulator, and uploads `main` to TestFlight once the App
+    Store Connect secrets exist.
+
 ## [0.11.0] — 2026-12-04
 
 ### Added

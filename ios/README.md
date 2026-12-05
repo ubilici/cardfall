@@ -1,0 +1,78 @@
+# Cardfall for iOS
+
+The native iPhone app. It has the same features as the web app (the drop stand, motion capture, review,
+inventory, prices, CSV, backups and sounds), and it adds the following:
+
+- **Apple Vision text recognition.** This is the engine behind Live Text. It runs on the Neural Engine, reads
+  the collector line in tens of milliseconds and gives a box for every word, which the ★ / • foil check uses.
+- **A better camera.**
+  - The camera is a multi-lens device that switches to the ultra-wide for close focus (macro).
+  - The stream is 4K, and the luma plane goes straight into motion detection and OCR.
+  - Stabilisation is off.
+  - Focus and exposure are metered on the collector line and focus is locked once calibrated (the lens
+    position is saved with the calibration).
+  - The torch is supported.
+- **Auto calibration** uses Vision's rectangle detector. The title side is chosen by reading the collector
+  line both ways round. While you place the corners, the calibration screen shows what OCR reads, live.
+- **Haptics** for the shutter, misses and jackpot cards.
+
+Backups are the same JSON file as the web app's, so an inventory moves between the two apps.
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `CardfallCore/` | Swift package with the pure logic, ported one-to-one from `src/` (parsing, geometry, image processing, motion, foil check, recognition flow, inventory, CSV, backup, Scryfall and Card Kingdom clients, sound synthesis). Unit tests in `Tests/`. |
+| `Cardfall/` | The app: camera (`Camera/`), frame processing and Vision (`Scan/`), sounds (`Audio/`), state (`App/`), SwiftUI screens (`UI/`). |
+| `CardfallTests/` | Simulator tests: Vision OCR on rendered collector lines. |
+| `project.yml` | [XcodeGen](https://github.com/yonaskolb/XcodeGen) spec. The `.xcodeproj` is generated, not committed. |
+
+## Build and run (needs a Mac with Xcode 26)
+
+```sh
+brew install xcodegen
+cd ios && xcodegen generate && open Cardfall.xcodeproj
+```
+
+To run the app on your own phone from Xcode:
+
+1. Choose your team under *Signing & Capabilities*.
+2. Change the bundle id if `app.cardfall.scanner` is taken.
+
+`swift test --package-path ios/CardfallCore` runs the core tests on macOS without a simulator.
+
+## CI and TestFlight (no Mac needed)
+
+The `iOS` workflow (`.github/workflows/ios.yml`) has three jobs:
+
+1. **Core package tests:** `swift test` on macOS.
+2. **App build + simulator tests:** generates the project, then builds and tests it on an iPhone simulator.
+3. **TestFlight upload:** runs on `main` only, after both jobs above pass.
+   - The build is archived with automatic (cloud) signing.
+   - **Version** is `package.json`'s version. **Build** is `<run number>.<attempt>`.
+   - The job is skipped (with a notice) until these repository secrets exist:
+
+| Secret | What |
+| --- | --- |
+| `APPSTORE_KEY_ID` | Key ID of an App Store Connect API key. |
+| `APPSTORE_ISSUER_ID` | Issuer ID shown above the keys list. |
+| `APPSTORE_PRIVATE_KEY` | Full contents of the downloaded `AuthKey_<KEYID>.p8` file, including the BEGIN/END lines. |
+| `APPLE_TEAM_ID` | The 10-character Team ID (Apple Developer → Membership). |
+
+The bundle id defaults to `app.cardfall.scanner`. To use another one, set the repository **variable**
+`IOS_BUNDLE_ID`.
+
+### One-time setup in Apple's portals
+
+1. **Create the API key.** In App Store Connect → Users and Access → Integrations → App Store Connect API,
+   create a **Team key** with the **Admin** role. Admin is needed so the workflow can create the distribution
+   certificate and provisioning profile itself. Download the `.p8` file; it can only be downloaded once.
+2. **Register the bundle id.** In Apple Developer → Certificates, IDs & Profiles → Identifiers, add an App ID
+   with the bundle id. No extra capabilities are needed.
+3. **Create the app record.** In App Store Connect → Apps → **+**, add a new app with platform iOS, the bundle
+   id from step 2 and any free name (e.g. "Cardfall Scanner" if "Cardfall" is taken).
+4. **Add the four secrets.** In GitHub → Settings → Secrets and variables → Actions, add the four secrets
+   listed above.
+5. **Install from TestFlight.** After the next push to `main` that touches `ios/`, the build appears in App
+   Store Connect → TestFlight after processing (around 10–30 minutes). Add yourself as an internal tester and
+   install it with the TestFlight app.

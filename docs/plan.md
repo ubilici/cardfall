@@ -3,7 +3,7 @@
 Agreed work that is not done yet, and design notes. Claude checks this file before starting new work and removes
 items once they ship (they then appear as features in the README).
 
-Last updated: 2026-12-03
+Last updated: 2026-12-05
 
 ## Agreed: two scanning modes (later)
 
@@ -22,6 +22,20 @@ Last updated: 2026-12-03
   - The motion detector's "zone changed = new card" rule does not apply; instead "new card" = a different card
     was read, or the card left the frame and came back.
 - Shared by both: recognition (OCR → Scryfall), the review window, sounds/animations, inventory, prices.
+
+## Native iOS app (started 2026-12-05)
+
+- Agreed with the user: native iPhone app in `ios/`, same repository, web app stays live. The two apps share the
+  Card Kingdom price shards (served by Pages) and the backup format.
+- Choices: **Apple Vision** OCR, **iOS 18+**, built in **GitHub Actions** (no Mac) and delivered via **TestFlight**
+  (paid developer account).
+- Logic lives in the `CardfallCore` Swift package as a one-to-one port of `src/`. When behaviour changes in the
+  web app (parser, recognition flow, foil check, inventory), port the change to `ios/CardfallCore` too, with
+  its test.
+- Next on iOS: the first TestFlight build (needs the secrets, see needed-from-user), then real-card tuning
+  of the Vision path. The thresholds were tuned for Tesseract output and may need adjusting.
+- Handheld mode fits iOS well: Vision's rectangle detector (already used for Auto calibration) can track the
+  card in every frame.
 
 ## Roadmap (spec §6) — order waits for the user's decision
 

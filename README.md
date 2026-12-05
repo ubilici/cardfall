@@ -42,6 +42,11 @@ thresholds — which needs debug exports from real sessions (see
 [docs/needed-from-user.md](docs/needed-from-user.md)). Next up: two scanning modes, **stand** and
 **handheld**, chosen at startup, and the spec §6 roadmap (see [docs/plan.md](docs/plan.md)).
 
+**Native iOS app (in progress):** [`ios/`](ios/README.md) holds a native iPhone version with the same features.
+It uses Apple Vision for text recognition (the Live Text engine), a better camera pipeline (macro lens switching,
+4K, focus locked on the collector line) and haptics. It is built in GitHub Actions and delivered through
+TestFlight. Backups move between the web app and the iOS app.
+
 ## ✨ Features
 
 ### 📷 Scanning
@@ -157,6 +162,8 @@ offline mode and Card Kingdom buylist. `@playwright/test` is pinned to 1.63.0.
 - **Deploy** (`.github/workflows/deploy.yml`) — on every push to `main`, daily (fresh Card Kingdom prices)
   and on demand: unit tests, build, e2e tests (**a red run blocks the deploy**), Card Kingdom sync, then
   GitHub Pages. Pages must be enabled once under *Settings → Pages → Source: GitHub Actions*.
+- **iOS** (`.github/workflows/ios.yml`) — when `ios/` changes: Swift core tests, app build + simulator tests
+  and, on `main`, a TestFlight upload once the App Store Connect secrets exist (see [ios/README.md](ios/README.md)).
 - **Release** (`.github/workflows/release.yml`) — on every push to `main`, creates the GitHub release and tag for
   the version in `package.json` (notes from [CHANGELOG.md](CHANGELOG.md)) if it does not exist yet. Run it
   manually with *backfill* to release the historical versions (GitHub releases start at 0.5.0; earlier
@@ -189,6 +196,7 @@ npm run replay -- path/to/cardfall-scans.json
 | `src/replay.ts`, `replay.html`, `scripts/replay.mjs` | Replay tool |
 | `scripts/fetch-ck-prices.mjs` | Card Kingdom extract from MTGJSON |
 | `public/sw.js` | Service worker |
+| `ios/` | Native iOS app: `CardfallCore` Swift package (logic ported from `src/`), SwiftUI app, XcodeGen spec |
 
 ## 🧪 Testing tips (drop stand)
 
