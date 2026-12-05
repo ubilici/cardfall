@@ -7,10 +7,11 @@ Versions before 0.5.1 were assigned retroactively from the commit history; GitHu
 ## [0.12.1] — 2026-12-05
 
 ### Changed
-- **New app icon:** a winged cat-dragon mark in holographic foil on a dark background, for the iOS app and
+- **New app icon:** Mox, a sleepy winged cat-dragon, in holographic foil on a dark background, for the iOS app and
   the web app (Home Screen, favicon). Android gets a separate maskable icon so the mark is never cropped. The
   README shows the foil mark without a background. Sources, transparent foil and black marks, and two
-  alternative icons (black on light, white on dark) are in `assets/icon/`.
+  alternative icons (black on light, white on dark) are in `assets/icon/`; Mox's character sheet and design
+  rules are in `assets/mox/`.
 
 ## [0.12.0] — 2026-12-05
 
