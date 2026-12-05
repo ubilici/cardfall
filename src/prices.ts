@@ -5,7 +5,7 @@
 // c = Cardmarket (EUR), t = TCGplayer (USD), k = Card Kingdom (USD), b = Card Kingdom buylist (USD).
 // Scryfall fills in what the extract lacks (and the release date / store links of older inventory items).
 
-import { allItems, notifyChanged, scryfallPrices, setStoreLinks, storeLinks, updatePrices, type InventoryItem, type Site } from './inventory';
+import { allItems, notifyChanged, scryfallPrices, setStoreLinks, storeLinks, updatePrices, type DailyPrice, type InventoryItem, type Site } from './inventory';
 import { cardsByIds, type Finish, type ScryCard } from './scryfall';
 
 const BASE = () => new URL(`${import.meta.env.BASE_URL}prices/`, location.href).href;
@@ -62,7 +62,7 @@ export async function priceRow(scryfallId: string): Promise<PriceRow | null> {
 }
 
 /** What one finish of a row holds. */
-export function rowPrices(row: PriceRow | null, finish: Finish) {
+export function rowPrices(row: PriceRow | null, finish: Finish): DailyPrice & { ckLink: string | null } {
   const i = finishIndex(finish);
   const at = <T>(a: (T | null)[] | undefined): T | null => a?.[i] ?? null;
   return {
@@ -84,12 +84,6 @@ export function searchLink(site: Site, name: string): string {
   if (site === 'cardmarket') return `https://www.cardmarket.com/en/Magic/Products/Search?searchString=${q}`;
   if (site === 'tcgplayer') return `https://www.tcgplayer.com/search/magic/product?productLineName=magic&q=${q}`;
   return `https://www.cardkingdom.com/catalog/search?search=header&filter%5Bname%5D=${q}`;
-}
-
-/** Card Kingdom retail (what CK sells it for) and buylist (what CK pays), USD, NM. */
-export async function ckPrices(scryfallId: string, finish: Finish): Promise<{ retail: number | null; buylist: number | null; link: string | null }> {
-  const p = rowPrices(await priceRow(scryfallId), finish);
-  return { retail: p.cardkingdom, buylist: p.ckBuylist, link: p.ckLink };
 }
 
 // ---- history ---------------------------------------------------------------------------------

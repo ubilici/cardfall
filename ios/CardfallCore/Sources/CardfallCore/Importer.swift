@@ -10,7 +10,7 @@ public struct ResolvedImport: Sendable {
     public var condition: Condition
     public var qty: Int
     public var forSale: Int
-    public var ck: CkPrice
+    public var daily: RowPrices
 }
 
 public struct ImportResolution: Sendable {
@@ -35,8 +35,8 @@ public func resolveImport(_ rows: [ImportRow], client: ScryfallClient, ck: Daily
             continue
         }
         let finish = importFinish(r.finish, card)
-        let prices = await ck.prices(card.id, finish).ck
-        out.resolved.append(ResolvedImport(card: card, finish: finish, condition: r.condition, qty: r.qty, forSale: r.forSale, ck: prices))
+        let prices = await ck.prices(card.id, finish)
+        out.resolved.append(ResolvedImport(card: card, finish: finish, condition: r.condition, qty: r.qty, forSale: r.forSale, daily: prices))
     }
     return out
 }

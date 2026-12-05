@@ -129,8 +129,32 @@ export interface AddOptions {
   finish: Finish;
   condition?: Condition;
   status?: CopyStatus;
-  ckPrice?: number | null;
-  ckBuylist?: number | null;
+  /** Prices from the daily extract (null / missing: Scryfall only, Card Kingdom unknown). */
+  daily?: DailyPrice | null;
+}
+
+/** One printing + finish in the daily MTGJSON extract (see src/prices.ts rowPrices). */
+export interface DailyPrice {
+  cardmarket: number | null;
+  tcgplayer: number | null;
+  cardkingdom: number | null;
+  ckBuylist: number | null;
+  tcg7: number | null;
+  ckLink?: string | null;
+}
+
+/** Prices of a copy being added: the daily extract first (same source as the refresh and the history), Scryfall for what it lacks. */
+export function newPrices(card: ScryCard, finish: Finish, d: DailyPrice | null | undefined, old?: InventoryItem) {
+  const s = scryfallPrices(card, finish);
+  return {
+    prices: {
+      cardmarket: d?.cardmarket ?? s.cardmarket,
+      tcgplayer: d?.tcgplayer ?? s.tcgplayer,
+      cardkingdom: d?.cardkingdom ?? old?.prices.cardkingdom ?? null,
+    },
+    ckBuylist: d?.ckBuylist ?? old?.ckBuylist ?? null,
+    tcg7: d ? (d.tcgplayer != null ? d.tcg7 : null) : (old?.tcg7 ?? null),
+  };
 }
 
 /** Adds one copy; returns a handle for undo. */
@@ -155,16 +179,14 @@ export function addCopy(card: ScryCard, o: AddOptions): { key: string; copyId: s
     copies: [],
     addedAt: now,
     updatedAt: now,
-    prices: { ...scryfallPrices(card, o.finish), cardkingdom: o.ckPrice ?? null },
-    ckBuylist: o.ckBuylist ?? null,
+    ...newPrices(card, o.finish, o.daily),
     pricesUpdatedAt: now,
     releasedAt: card.released_at,
     links: storeLinks(card),
   };
   if (existing) {
     item.links = storeLinks(card);
-    item.prices = { ...item.prices, ...scryfallPrices(card, o.finish), cardkingdom: o.ckPrice ?? item.prices.cardkingdom };
-    item.ckBuylist = o.ckBuylist ?? item.ckBuylist ?? null;
+    Object.assign(item, newPrices(card, o.finish, o.daily, item));
     item.pricesUpdatedAt = now;
     item.releasedAt ??= card.released_at;
   }
@@ -178,7 +200,7 @@ export function addCopy(card: ScryCard, o: AddOptions): { key: string; copyId: s
 /** Bulk add from an import: `qty` copies, the first `forSale` of them marked for sale. One save. */
 export function addImported(
   card: ScryCard,
-  o: { finish: Finish; condition: Condition; qty: number; forSale: number; ckPrice?: number | null; ckBuylist?: number | null },
+  o: { finish: Finish; condition: Condition; qty: number; forSale: number; daily?: DailyPrice | null },
 ) {
   const key = itemKey(card.id, o.finish, o.condition);
   const now = new Date().toISOString();
@@ -205,8 +227,7 @@ export function addImported(
   save({
     ...base,
     copies: [...base.copies, ...copies],
-    prices: { ...base.prices, ...scryfallPrices(card, o.finish), cardkingdom: o.ckPrice ?? base.prices.cardkingdom },
-    ckBuylist: o.ckBuylist ?? base.ckBuylist ?? null,
+    ...newPrices(card, o.finish, o.daily, existing),
     pricesUpdatedAt: now,
     releasedAt: base.releasedAt ?? card.released_at,
     links: storeLinks(card),

@@ -108,7 +108,7 @@ final class InventoryTests: XCTestCase {
         var inv = Inventory()
         let card = ScryCard(id: "id1", name: "Sol Ring", set: "cmm", collectorNumber: "410", finishes: ["nonfoil", "foil"],
                             prices: ScryPrices(usd: "1.50", usdFoil: "4.00", eur: "1.20"), releasedAt: "2023-08-04")
-        let h1 = inv.addCopy(card, finish: .nonfoil, ck: CkPrice(retail: 1.99, buylist: 0.8))
+        let h1 = inv.addCopy(card, finish: .nonfoil, daily: RowPrices(cardkingdom: 1.99, ckBuylist: 0.8))
         inv.addCopy(card, finish: .nonfoil, status: .sale)
         XCTAssertEqual(inv.copyCount, 2)
         let item = inv[h1.key]!

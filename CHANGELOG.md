@@ -4,6 +4,15 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.15.1] — 2026-12-05
+
+### Fixed
+- The review window and newly added copies now use the daily MTGJSON prices for Cardmarket and TCGplayer too
+  (Scryfall only until they load, or when a printing is missing), so the review, the inventory and the price
+  history show the same numbers. Before, Cardmarket could differ (for example 6.40 € in the review and
+  6.63 € in the inventory).
+- iOS price history: the last date under the chart is no longer cut off.
+
 ## [0.15.0] — 2026-12-05
 
 ### Added

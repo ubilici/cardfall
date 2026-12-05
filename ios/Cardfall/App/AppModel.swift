@@ -434,7 +434,7 @@ final class AppModel: ObservableObject {
         } else if let card = res.card {
             var handle: CopyHandle?
             inventory.update { inv in
-                handle = inv.addCopy(card, finish: res.finish, condition: settings.defaultCondition, status: settings.defaultStatus, ck: res.ck)
+                handle = inv.addCopy(card, finish: res.finish, condition: settings.defaultCondition, status: settings.defaultStatus, daily: res.daily)
             }
             var e = res.entry
             e.inventory = handle

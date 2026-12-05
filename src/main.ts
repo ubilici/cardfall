@@ -179,8 +179,7 @@ async function pumpReview() {
         finish: res.finish,
         condition: settings.defaultCondition,
         status: settings.defaultStatus,
-        ckPrice: res.ck,
-        ckBuylist: res.ckBuylist,
+        daily: res.daily,
       });
       updateEntry(entry.id, { ...res.entry, inventory: handle });
       askPersistenceOnce();

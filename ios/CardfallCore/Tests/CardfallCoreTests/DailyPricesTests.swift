@@ -79,3 +79,13 @@ final class DailyPricesTests: XCTestCase {
         XCTAssertEqual(back.links, i.links)
     }
 }
+
+final class NewCopyPricesTests: XCTestCase {
+    func testExtractFirstThenScryfall() {
+        let card = ScryCard(id: "id1", name: "Sol Ring", set: "cmm", collectorNumber: "410", prices: ScryPrices(usd: "0.25", usdFoil: "1.00", eur: "0.12", eurFoil: "0.90"))
+        let d = RowPrices(cardmarket: 0.15, cardkingdom: 0.35, ckBuylist: 0.05, tcg7: 0.2)
+        XCTAssertEqual(newItemPrices(card, .nonfoil, d),
+                       ItemPrices(prices: SitePrices(cardmarket: 0.15, tcgplayer: 0.25, cardkingdom: 0.35), ckBuylist: 0.05, tcg7: nil))
+        XCTAssertEqual(newItemPrices(card, .foil, nil), ItemPrices(prices: SitePrices(cardmarket: 0.9, tcgplayer: 1, cardkingdom: nil)))
+    }
+}

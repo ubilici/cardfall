@@ -5,7 +5,8 @@ import type { Recognition } from '../recognize';
 import { finishFor } from '../recognize';
 import { cardBySetNumber, cardImage, pricesFor, type Finish, type ScryCard } from '../scryfall';
 import { cardSummary, type ScanEntry } from '../session';
-import { ckPrices, searchLink } from '../prices';
+import { priceRow, rowPrices, searchLink } from '../prices';
+import type { DailyPrice } from '../inventory';
 import { priceLine } from './sites';
 import { playFail, playForCard } from '../sound';
 import { sparkleBurst } from './fx';
@@ -17,8 +18,8 @@ export interface ReviewResult {
   /** Final card + finish (after edits), when one was identified. */
   card?: ScryCard;
   finish: Finish;
-  ck: number | null;
-  ckBuylist: number | null;
+  /** The card's prices in the daily extract (null: not in it, or not loaded). */
+  daily: DailyPrice | null;
   /** Where the card image was on screen, for the fly-to-inventory animation. */
   fly?: { src: string; rect: DOMRect };
 }
@@ -37,9 +38,9 @@ export class ReviewView {
   private editing = false;
   /** Open question: "Is this <name>?" (title reads another card) or "Foil?" (★ vs • unclear). */
   private asking: 'name' | 'foil' | null = null;
-  /** Card Kingdom prices + page by "id|finish" (undefined key = not loaded yet). */
-  private ckCache = new Map<string, { retail: number | null; buylist: number | null; link: string | null }>();
-  private ckPending = new Set<string>();
+  /** Daily-extract prices + Card Kingdom page by "id|finish" (undefined key = not loaded yet). */
+  private dailyCache = new Map<string, DailyPrice>();
+  private dailyPending = new Set<string>();
   /** Pop-in animation only on the first render of a card, not on re-renders. */
   private pop = false;
   private lastSound = '';
@@ -198,10 +199,8 @@ export class ReviewView {
     this.el.hidden = true;
     const r = this.resolve;
     this.resolve = null;
-    const ckv = this.card ? this.ckCache.get(`${this.card.id}|${this.finish}`) : undefined;
-    const ck = ckv?.retail ?? null;
-    const ckBuylist = ckv?.buylist ?? null;
-    r?.({ entry: this.entry, removed, card: this.card, finish: this.finish, ck, ckBuylist, fly });
+    const daily = (this.card && this.dailyCache.get(`${this.card.id}|${this.finish}`)) || null;
+    r?.({ entry: this.entry, removed, card: this.card, finish: this.finish, daily, fly });
   }
 
   // ---- rendering ------------------------------------------------------------------------
@@ -249,8 +248,9 @@ export class ReviewView {
             ? h(
                 'div',
                 { class: 'price-lines' },
-                priceLine('cardmarket', num(prices.eur), c!.purchase_uris?.cardmarket ?? searchLink('cardmarket', c!.name)),
-                priceLine('tcgplayer', num(prices.usd), c!.purchase_uris?.tcgplayer ?? searchLink('tcgplayer', c!.name)),
+                // The daily extract (same source as the inventory and the history) once loaded; Scryfall until then.
+                priceLine('cardmarket', this.daily(c!)?.cardmarket ?? num(prices.eur), c!.purchase_uris?.cardmarket ?? searchLink('cardmarket', c!.name)),
+                priceLine('tcgplayer', this.daily(c!)?.tcgplayer ?? num(prices.usd), c!.purchase_uris?.tcgplayer ?? searchLink('tcgplayer', c!.name)),
                 this.ckLine(c!),
               )
             : null,
@@ -278,15 +278,16 @@ export class ReviewView {
     }
   }
 
-  /** Card Kingdom retail + buylist from the daily MTGJSON extract; loads lazily, re-renders when it arrives. */
-  private ck(card: ScryCard): { retail: number | null; buylist: number | null; link: string | null } | undefined {
+  /** The card's prices in the daily MTGJSON extract; loads lazily, re-renders when they arrive. */
+  private daily(card: ScryCard): DailyPrice | undefined {
     const k = `${card.id}|${this.finish}`;
-    if (this.ckCache.has(k)) return this.ckCache.get(k);
-    if (!this.ckPending.has(k)) {
-      this.ckPending.add(k);
-      ckPrices(card.id, this.finish).then((v) => {
-        this.ckPending.delete(k);
-        this.ckCache.set(k, v);
+    if (this.dailyCache.has(k)) return this.dailyCache.get(k);
+    if (!this.dailyPending.has(k)) {
+      this.dailyPending.add(k);
+      const finish = this.finish;
+      priceRow(card.id).then((row) => {
+        this.dailyPending.delete(k);
+        this.dailyCache.set(k, rowPrices(row, finish));
         const typing = this.el.contains(document.activeElement) && document.activeElement?.tagName === 'INPUT';
         if (this.isOpen && this.card?.id === card.id && !typing) this.render();
       });
@@ -296,8 +297,8 @@ export class ReviewView {
 
   /** Card Kingdom row: retail price and the page of this printing + finish (its buylist shows in the inventory). */
   private ckLine(card: ScryCard) {
-    const v = this.ck(card);
-    return priceLine('cardkingdom', v ? v.retail : undefined, v ? (v.link ?? searchLink('cardkingdom', card.name)) : null);
+    const v = this.daily(card);
+    return priceLine('cardkingdom', v ? v.cardkingdom : undefined, v ? (v.ckLink ?? searchLink('cardkingdom', card.name)) : null);
   }
 
   private debugView() {

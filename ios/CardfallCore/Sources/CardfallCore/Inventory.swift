@@ -254,6 +254,18 @@ public func scryfallPrices(_ card: ScryCard, _ finish: Finish) -> SitePrices {
     return SitePrices(cardmarket: num(p.eur), tcgplayer: num(p.usd), cardkingdom: nil)
 }
 
+/// Prices of a copy being added: the daily extract first (same source as the refresh and the history),
+/// Scryfall for what it lacks; an existing entry keeps its Card Kingdom prices when the extract has none.
+public func newItemPrices(_ card: ScryCard, _ finish: Finish, _ d: RowPrices?, old: InventoryItem? = nil) -> ItemPrices {
+    let s = scryfallPrices(card, finish)
+    return ItemPrices(
+        prices: SitePrices(cardmarket: d?.cardmarket ?? s.cardmarket, tcgplayer: d?.tcgplayer ?? s.tcgplayer,
+                           cardkingdom: d?.cardkingdom ?? old?.prices.cardkingdom),
+        ckBuylist: d?.ckBuylist ?? old?.ckBuylist,
+        tcg7: d.map { $0.tcgplayer != nil ? $0.tcg7 : nil } ?? old?.tcg7
+    )
+}
+
 public struct CopyHandle: Codable, Equatable, Sendable {
     public var key: String
     public var copyId: String
@@ -299,14 +311,14 @@ public struct Inventory: Equatable, Sendable {
     /// Adds one copy; returns a handle for undo.
     @discardableResult
     public mutating func addCopy(
-        _ card: ScryCard, finish: Finish, condition: Condition = .NM, status: CopyStatus = .keep, ck: CkPrice = CkPrice(), now: String = isoNow()
+        _ card: ScryCard, finish: Finish, condition: Condition = .NM, status: CopyStatus = .keep, daily: RowPrices? = nil, now: String = isoNow()
     ) -> CopyHandle {
         let key = itemKey(card.id, finish, condition)
         var item = byKey[key] ?? Self.newItem(card, finish: finish, condition: condition, now: now)
-        var prices = scryfallPrices(card, finish)
-        prices.cardkingdom = ck.retail ?? (byKey[key] == nil ? nil : item.prices.cardkingdom)
-        item.prices = prices
-        item.ckBuylist = ck.buylist ?? item.ckBuylist
+        let p = newItemPrices(card, finish, daily, old: byKey[key])
+        item.prices = p.prices
+        item.ckBuylist = p.ckBuylist
+        item.tcg7 = p.tcg7
         item.pricesUpdatedAt = now
         if item.releasedAt == nil { item.releasedAt = card.releasedAt }
         item.links = StoreLinks(card)
@@ -317,14 +329,14 @@ public struct Inventory: Equatable, Sendable {
     }
 
     /// Bulk add from an import: `qty` copies, the first `forSale` of them marked for sale.
-    public mutating func addImported(_ card: ScryCard, finish: Finish, condition: Condition, qty: Int, forSale: Int, ck: CkPrice = CkPrice(), now: String = isoNow()) {
+    public mutating func addImported(_ card: ScryCard, finish: Finish, condition: Condition, qty: Int, forSale: Int, daily: RowPrices? = nil, now: String = isoNow()) {
         let key = itemKey(card.id, finish, condition)
         var item = byKey[key] ?? Self.newItem(card, finish: finish, condition: condition, now: now)
         item.copies += (0..<qty).map { i in Copy(status: i < forSale ? .sale : .keep, addedAt: now) }
-        var prices = scryfallPrices(card, finish)
-        prices.cardkingdom = ck.retail ?? item.prices.cardkingdom
-        item.prices = prices
-        item.ckBuylist = ck.buylist ?? item.ckBuylist
+        let p = newItemPrices(card, finish, daily, old: byKey[key])
+        item.prices = p.prices
+        item.ckBuylist = p.ckBuylist
+        item.tcg7 = p.tcg7
         item.pricesUpdatedAt = now
         if item.releasedAt == nil { item.releasedAt = card.releasedAt }
         item.links = StoreLinks(card)

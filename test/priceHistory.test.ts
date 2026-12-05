@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeDeltas, historyFrom, historyWindow, rowPrices } from '../src/prices';
-import { movers, valueChange, type InventoryItem } from '../src/inventory';
+import { movers, newPrices, valueChange, type InventoryItem } from '../src/inventory';
+import type { ScryCard } from '../src/scryfall';
 import { niceTicks, shortDate } from '../src/ui/priceChart';
 
 describe('daily price extract', () => {
@@ -32,6 +33,15 @@ describe('daily price extract', () => {
     expect(historyWindow(h, 'tcgplayer', 3)).toEqual({ from: '2026-12-03', values: [3, 2.5, 4], first: 3, last: 4, change: 1, pct: 1 / 3, low: 2.5, high: 4 });
     expect(historyWindow(h, 'tcgplayer', 90)?.change).toBe(2);
     expect(historyWindow(h, 'cardmarket', 7)).toBeNull();
+  });
+});
+
+describe('prices of a new copy', () => {
+  const card = { prices: { usd: '0.25', usd_foil: '1.00', usd_etched: null, eur: '0.12', eur_foil: '0.90' } } as ScryCard;
+  it('takes the daily extract first and Scryfall for the rest', () => {
+    const d = { cardmarket: 0.15, tcgplayer: null, cardkingdom: 0.35, ckBuylist: 0.05, tcg7: 0.2 };
+    expect(newPrices(card, 'nonfoil', d)).toEqual({ prices: { cardmarket: 0.15, tcgplayer: 0.25, cardkingdom: 0.35 }, ckBuylist: 0.05, tcg7: null });
+    expect(newPrices(card, 'foil', null)).toEqual({ prices: { cardmarket: 0.9, tcgplayer: 1, cardkingdom: null }, ckBuylist: null, tcg7: null });
   });
 });
 

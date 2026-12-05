@@ -13,7 +13,8 @@ final class ReviewModel: ObservableObject, Identifiable {
         var removed: Bool
         var card: ScryCard?
         var finish: Finish
-        var ck: CkPrice
+        /// The card's prices in the daily extract (nil: not loaded).
+        var daily: RowPrices?
     }
 
     let id = UUID()
@@ -26,7 +27,8 @@ final class ReviewModel: ObservableObject, Identifiable {
     @Published private(set) var editing = false
     @Published private(set) var asking: Question?
     @Published private(set) var picking: Bool
-    @Published private(set) var ck: CkPrice?
+    /// The card's prices in the daily extract (nil while loading).
+    @Published private(set) var daily: RowPrices?
     /// Bumped on every new card shown (pop-in animation) and price sound (jackpot sparkles).
     @Published private(set) var popCount = 0
     @Published private(set) var sparkleCount = 0
@@ -154,8 +156,7 @@ final class ReviewModel: ObservableObject, Identifiable {
         if editing || asking != nil || picking { onInteract(false) }
         editing = false
         asking = nil
-        let ckv = card.flatMap { _ in ck } ?? CkPrice()
-        onFinish(Result(entry: entry, removed: removed, card: removed ? nil : card, finish: finish, ck: ckv))
+        onFinish(Result(entry: entry, removed: removed, card: removed ? nil : card, finish: finish, daily: card == nil ? nil : daily))
     }
 
     // MARK: Card + prices
@@ -167,15 +168,15 @@ final class ReviewModel: ObservableObject, Identifiable {
         loadCk()
     }
 
-    /// Card Kingdom retail + buylist + page for the current card and finish (daily extract).
+    /// Daily-extract prices + Card Kingdom page for the current card and finish.
     private func loadCk() {
-        ck = nil
+        daily = nil
         guard let c = card else { return }
         let f = finish
         Task { @MainActor [weak self] in
             guard let self else { return }
-            let v = await self.ckPrices.prices(c.id, f).ck
-            if self.card?.id == c.id && self.finish == f { self.ck = v }
+            let v = await self.ckPrices.prices(c.id, f)
+            if self.card?.id == c.id && self.finish == f { self.daily = v }
         }
     }
 

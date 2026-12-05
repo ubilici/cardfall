@@ -121,18 +121,20 @@ struct ReviewView: View {
         }
     }
 
-    /// Store rows with Go links (Cardmarket / TCGplayer pages from Scryfall, Card Kingdom from the daily extract);
-    /// the Card Kingdom buylist shows in the inventory.
+    /// Store rows with Go links (Cardmarket / TCGplayer pages from Scryfall, Card Kingdom from the daily extract).
+    /// Prices come from the daily extract (same source as the inventory and the history), Scryfall until it loads.
+    /// The Card Kingdom buylist shows in the inventory.
     private func prices(_ c: ScryCard) -> some View {
         let p = c.prices.forFinish(review.finish)
+        let d = review.daily
         let url = { (s: String?) in s.flatMap(URL.init(string:)) }
         return VStack(alignment: .leading, spacing: 4) {
-            PriceLine(site: .cardmarket, value: p.eur.flatMap(Double.init),
+            PriceLine(site: .cardmarket, value: d?.cardmarket ?? p.eur.flatMap(Double.init),
                       url: url(c.purchaseUris?.cardmarket ?? storeSearchLink(.cardmarket, c.name)))
-            PriceLine(site: .tcgplayer, value: p.usd.flatMap(Double.init),
+            PriceLine(site: .tcgplayer, value: d?.tcgplayer ?? p.usd.flatMap(Double.init),
                       url: url(c.purchaseUris?.tcgplayer ?? storeSearchLink(.tcgplayer, c.name)))
-            PriceLine(site: .cardkingdom, value: review.ck?.retail, loading: review.ck == nil,
-                      url: review.ck.flatMap { url($0.link ?? storeSearchLink(.cardkingdom, c.name)) })
+            PriceLine(site: .cardkingdom, value: d?.cardkingdom, loading: d == nil,
+                      url: d.flatMap { url($0.ckLink ?? storeSearchLink(.cardkingdom, c.name)) })
         }
         .padding(.top, 2)
     }

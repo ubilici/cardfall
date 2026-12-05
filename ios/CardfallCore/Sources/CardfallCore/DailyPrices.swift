@@ -51,6 +51,16 @@ public struct RowPrices: Equatable, Sendable {
     public var tcg7: Double?
     public var ckLink: String?
 
+    public init(cardmarket: Double? = nil, tcgplayer: Double? = nil, cardkingdom: Double? = nil, ckBuylist: Double? = nil,
+                tcg7: Double? = nil, ckLink: String? = nil) {
+        self.cardmarket = cardmarket
+        self.tcgplayer = tcgplayer
+        self.cardkingdom = cardkingdom
+        self.ckBuylist = ckBuylist
+        self.tcg7 = tcg7
+        self.ckLink = ckLink
+    }
+
     public init(_ row: PriceRow?, _ finish: Finish) {
         let i = finishIndex(finish)
         func at<T>(_ a: [T?]?) -> T? {

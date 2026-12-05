@@ -327,7 +327,7 @@ struct InventoryView: View {
                 Task { @MainActor in if total > 75 { busy = "Looking up cards… \(done)/\(total)" } }
             }
             store.update { inv in
-                for r in res.resolved { inv.addImported(r.card, finish: r.finish, condition: r.condition, qty: r.qty, forSale: r.forSale, ck: r.ck) }
+                for r in res.resolved { inv.addImported(r.card, finish: r.finish, condition: r.condition, qty: r.qty, forSale: r.forSale, daily: r.daily) }
             }
             importResult = ImportResult(added: res.copies, entries: res.resolved.count, notFound: res.notFound)
         } catch {
@@ -669,7 +669,7 @@ struct PriceHistoryView: View {
         .chartXScale(domain: start...max(end, start.addingTimeInterval(1)))
         .chartXSelection(value: $selected)
         .chartXAxis {
-            AxisMarks(values: [start, start.addingTimeInterval(end.timeIntervalSince(start) / 2), end]) { _ in
+            AxisMarks(preset: .aligned, values: [start, start.addingTimeInterval(end.timeIntervalSince(start) / 2), end]) { _ in
                 AxisValueLabel(format: .dateTime.month(.abbreviated).day()).foregroundStyle(Theme.muted)
             }
         }

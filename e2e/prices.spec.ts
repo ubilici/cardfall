@@ -13,7 +13,7 @@ test('review shows store marks with Go links; Card Kingdom buylist stays in the 
   await mockScryfall(page, { '/cards/dom/168': scryCard({ purchase_uris: { cardmarket: CM_URL, tcgplayer: TCG_URL } }) });
   await mockPrices(
     page,
-    { [ELVES_ID]: { c: [0.12, 0.9], t: [0.25], k: [0.35, 1.79], b: [0.05], t7: [0.2], u: ['abc123', 'def456'] } },
+    { [ELVES_ID]: { c: [0.15, 0.9], t: [0.27], k: [0.35, 1.79], b: [0.05], t7: [0.2], u: ['abc123', 'def456'] } },
     { [ELVES_ID]: { t: [days(10, 0.2)], c: [days(8, 0)] } },
   );
   await startScanning(page);
@@ -21,6 +21,9 @@ test('review shows store marks with Go links; Card Kingdom buylist stays in the 
   const lines = page.locator('.review:not([hidden]) .price-line');
   await expect(lines).toHaveCount(3);
   await expect(lines.nth(0).locator('.site-mark')).toHaveText('CM');
+  // The daily extract wins over Scryfall (0.12 € / $0.25), so the review matches the inventory and the history.
+  await expect(lines.nth(0)).toContainText('0.15 €');
+  await expect(lines.nth(1)).toContainText('$0.27');
   await expect(lines.nth(0).locator('a.go')).toHaveAttribute('href', CM_URL);
   await expect(lines.nth(1).locator('a.go')).toHaveAttribute('href', TCG_URL);
   await expect(lines.nth(2)).toContainText('$0.35');
@@ -36,6 +39,7 @@ test('review shows store marks with Go links; Card Kingdom buylist stays in the 
   await page.click('.inv-row');
   await expect(page.locator('.inv-card .price-line.cardkingdom a.go')).toHaveAttribute('href', 'https://mtgjson.com/links/abc123');
   await expect(page.locator('.buylist-line')).toContainText('$0.05');
+  await expect(page.locator('.inv-card .price-line.cardmarket')).toContainText('0.15 €');
   await expect(page.locator('.history .segmented.sites button.on')).toHaveText('TCGplayer');
   await expect(page.locator('.hist-hero b')).toHaveText('$0.28');
   await expect(page.locator('.hist-hero .chg.up')).toContainText('▲ $0.06');
