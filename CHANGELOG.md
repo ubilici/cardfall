@@ -4,6 +4,26 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.15.0] — 2026-12-05
+
+### Added
+- **Go ↗ links** in the review window: each store row (Cardmarket, TCGplayer, Card Kingdom) opens the card's
+  own page on that store, same printing and finish. Store names are shown as short marks (**CM**, **TCG**,
+  **CK**) in colours close to each store's own. The same rows, with links, are in the inventory card sheet.
+- **Price history** in the card sheet: the last 7, 30 or 90 days of one store at a time, with the current
+  price, its change over the range, low and high. Touch and drag the chart to read the price of a day.
+- **Movers** in the inventory: the cards whose TCGplayer price went up or down most in 7 days, sorted by the
+  money change of one copy. Under the totals, the collection's 7-day change on TCGplayer.
+- Web and iOS.
+
+### Changed
+- Cardmarket, TCGplayer and Card Kingdom prices all come from the daily MTGJSON extract
+  (`scripts/fetch-prices.mjs`, replaces `fetch-ck-prices.mjs`); Scryfall only fills in what the extract lacks.
+  The deploy now also publishes 90 days of price history (`prices/v2/`, `prices/hist/`). The old
+  `prices/ck/` files are still published for installed apps that have not updated yet.
+- The review window no longer shows the Card Kingdom buylist ("buys $x"); it is in the inventory totals and
+  the card sheet.
+
 ## [0.14.1] — 2026-12-05
 
 ### Fixed

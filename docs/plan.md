@@ -21,7 +21,7 @@ Last updated: 2026-12-05
 ## Native iOS app (started 2026-12-05)
 
 - Agreed with the user: native iPhone app in `ios/`, same repository, web app stays live. The two apps share the
-  Card Kingdom price shards (served by Pages) and the backup format.
+  daily price files (`prices/v2`, `prices/hist`, served by Pages) and the backup format.
 - Choices: **Apple Vision** OCR, **iOS 18+**, built in **GitHub Actions** (no Mac) and delivered via **TestFlight**
   (paid developer account).
 - Logic lives in the `CardfallCore` Swift package as a one-to-one port of `src/`. When behaviour changes in the
@@ -41,11 +41,22 @@ Last updated: 2026-12-05
 ## Roadmap (spec §6) — order waits for the user's decision
 
 - Currency converter (live rate) to TRY / EUR
-- Price history and "biggest movers"
 - Condition-based price multipliers
 - Custom user sounds
 - Trade list
 - (Done: Card Kingdom buylist prices)
+- (Done in 0.15.0: price history and "biggest movers")
+
+## Prices (0.15.0, agreed 2026-12-05)
+
+- All three stores come from the daily MTGJSON extract (`scripts/fetch-prices.mjs`); Scryfall only fills gaps.
+- Store labels are **design C**: short marks CM / TCG / CK in colours close to each store's own. Official logos
+  are not used (they would need the stores' brand kits).
+- The review shows **Go ↗** links (the card's own page on each store) instead of "buys $x"; the CK buylist
+  stays in the inventory totals and the card sheet.
+- Movers and the collection's 7-day change use **TCGplayer** (USD).
+- History: 90 days, one store at a time; 7/30/90-day ranges. Longer history would need more Pages space
+  (~96 MB now for 90 days) or a different store.
 
 ## Deferred by the user
 

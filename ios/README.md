@@ -22,7 +22,7 @@ Backups are the same JSON file as the web app's, so an inventory moves between t
 
 | Path | What |
 | --- | --- |
-| `CardfallCore/` | Swift package with the pure logic, ported one-to-one from `src/` (parsing, geometry, image processing, motion, foil check, recognition flow, inventory, CSV, backup, Scryfall and Card Kingdom clients, sound synthesis). Unit tests in `Tests/`. |
+| `CardfallCore/` | Swift package with the pure logic, ported one-to-one from `src/` (parsing, geometry, image processing, motion, foil check, recognition flow, inventory, CSV, backup, Scryfall client, daily prices + history, sound synthesis). Unit tests in `Tests/`. |
 | `CardfallCore/Sources/CardfallVision/` | Apple Vision text recognition and the collector OCR passes, shared by the app and the replay tool (iOS + macOS). |
 | `CardfallCore/Sources/cardfall-replay/` | macOS command-line replay of a debug export with Vision (see below). |
 | `Cardfall/` | The app: camera (`Camera/`), frame processing and Vision (`Scan/`), sounds (`Audio/`), state (`App/`), SwiftUI screens (`UI/`). |
