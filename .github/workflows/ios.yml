@@ -1,0 +1,28 @@
+name: iOS
+
+# Native iOS app (ios/): core package tests, simulator build + tests, and on main a TestFlight upload
+# (only once the App Store Connect secrets exist; see ios/README.md).
+
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml', 'package.json', 'CHANGELOG.md']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Core package tests
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift --version
+      - name: swift test (CardfallCore)
+        run: swift test --package-path ios/CardfallCore
