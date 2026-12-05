@@ -125,7 +125,7 @@ final class InventoryTests: XCTestCase {
         XCTAssertEqual(inv[k3]?.prices, SitePrices())
         inv.removeCopy(k3, h1.copyId)
         XCTAssertEqual(inv.copyCount, 1)
-        inv.updatePrices("id1") { f in (scryfallPrices(card, f), nil) }
+        inv.updatePrices("id1") { f in ItemPrices(prices: scryfallPrices(card, f)) }
         XCTAssertEqual(inv[k3]?.prices.tcgplayer, 4)
         inv.removeCopy(k3, inv[k3]!.copies[0].id)
         XCTAssertEqual(inv.items.count, 0)
@@ -133,12 +133,17 @@ final class InventoryTests: XCTestCase {
 
     func testStaleIds() {
         let now = Date()
-        let fresh = makeItem(key: "f", copies: makeCopies(.keep), releasedAt: "2020-01-01", pricesUpdatedAt: isoString(now.addingTimeInterval(-3600)))
+        var fresh = makeItem(key: "f", copies: makeCopies(.keep), releasedAt: "2020-01-01", pricesUpdatedAt: isoString(now.addingTimeInterval(-3600)))
+        fresh.links = StoreLinks()
         var old = makeItem(key: "o", copies: makeCopies(.keep), releasedAt: "2020-01-01", pricesUpdatedAt: isoString(now.addingTimeInterval(-90_000)))
         old.scryfallId = "old"
         let inv = Inventory([fresh, old])
         XCTAssertEqual(inv.staleIds(now: now), ["old"])
         XCTAssertEqual(Set(inv.staleIds(now: now, force: true)), ["old", "sid"])
+        // Items without store links (added before the Go buttons) are refreshed once through Scryfall.
+        fresh.links = nil
+        XCTAssertEqual(Set(Inventory([fresh]).staleIds(now: now)), ["sid"])
+        XCTAssertTrue(Inventory([fresh]).needsScryfall("sid", inExtract: true))
     }
 }
 

@@ -121,31 +121,20 @@ struct ReviewView: View {
         }
     }
 
+    /// Store rows with Go links (Cardmarket / TCGplayer pages from Scryfall, Card Kingdom from the daily extract);
+    /// the Card Kingdom buylist shows in the inventory.
     private func prices(_ c: ScryCard) -> some View {
         let p = c.prices.forFinish(review.finish)
-        return VStack(alignment: .leading, spacing: 3) {
-            priceRow("Cardmarket", priceText(p.eur, .EUR))
-            priceRow("TCGplayer", priceText(p.usd, .USD))
-            HStack {
-                Text("Card Kingdom").font(.caption).foregroundStyle(Theme.muted).frame(width: 92, alignment: .leading)
-                Text(review.ck.map { formatMoney($0.retail, .USD) } ?? "…").font(.subheadline.bold().monospacedDigit())
-            }
-            // Buylist on its own line under the retail price, so it is never cut off.
-            if let b = review.ck?.buylist {
-                Text("buys \(formatMoney(b, .USD))")
-                    .font(.caption.monospacedDigit()).foregroundStyle(Theme.good)
-                    .lineLimit(1)
-                    .padding(.leading, 100)
-            }
+        let url = { (s: String?) in s.flatMap(URL.init(string:)) }
+        return VStack(alignment: .leading, spacing: 4) {
+            PriceLine(site: .cardmarket, value: p.eur.flatMap(Double.init),
+                      url: url(c.purchaseUris?.cardmarket ?? storeSearchLink(.cardmarket, c.name)))
+            PriceLine(site: .tcgplayer, value: p.usd.flatMap(Double.init),
+                      url: url(c.purchaseUris?.tcgplayer ?? storeSearchLink(.tcgplayer, c.name)))
+            PriceLine(site: .cardkingdom, value: review.ck?.retail, loading: review.ck == nil,
+                      url: review.ck.flatMap { url($0.link ?? storeSearchLink(.cardkingdom, c.name)) })
         }
         .padding(.top, 2)
-    }
-
-    private func priceRow(_ site: String, _ v: String) -> some View {
-        HStack {
-            Text(site).font(.caption).foregroundStyle(Theme.muted).frame(width: 92, alignment: .leading)
-            Text(v).font(.subheadline.bold().monospacedDigit())
-        }
     }
 
     // MARK: Questions

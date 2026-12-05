@@ -41,7 +41,7 @@ final class ReviewModel: ObservableObject, Identifiable {
 
     private let duration: Double
     private let client: ScryfallClient
-    private let ckPrices: CardKingdomPrices
+    private let ckPrices: DailyPrices
     private let sound: SoundPlayer
     private var lastSound = ""
     private var timerGen = 0
@@ -52,7 +52,7 @@ final class ReviewModel: ObservableObject, Identifiable {
     var onInteract: (Bool) -> Void = { _ in }
     var onFinish: (Result) -> Void = { _ in }
 
-    init(entry: ScanEntry, rec: Recognition, thumb: Data, duration: Double, client: ScryfallClient, ck: CardKingdomPrices, sound: SoundPlayer) {
+    init(entry: ScanEntry, rec: Recognition, thumb: Data, duration: Double, client: ScryfallClient, ck: DailyPrices, sound: SoundPlayer) {
         self.entry = entry
         self.rec = rec
         self.thumb = thumb
@@ -167,14 +167,14 @@ final class ReviewModel: ObservableObject, Identifiable {
         loadCk()
     }
 
-    /// Card Kingdom retail + buylist for the current card and finish.
+    /// Card Kingdom retail + buylist + page for the current card and finish (daily extract).
     private func loadCk() {
         ck = nil
         guard let c = card else { return }
         let f = finish
         Task { @MainActor [weak self] in
             guard let self else { return }
-            let v = await self.ckPrices.prices(c.id, f)
+            let v = await self.ckPrices.prices(c.id, f).ck
             if self.card?.id == c.id && self.finish == f { self.ck = v }
         }
     }

@@ -79,6 +79,16 @@ public struct ScryPrices: Codable, Equatable, Sendable {
     }
 }
 
+public struct PurchaseUris: Codable, Equatable, Sendable {
+    public var tcgplayer: String?
+    public var cardmarket: String?
+
+    public init(tcgplayer: String? = nil, cardmarket: String? = nil) {
+        self.tcgplayer = tcgplayer
+        self.cardmarket = cardmarket
+    }
+}
+
 public struct CardFace: Codable, Equatable, Sendable {
     public var name: String
     public var imageUris: ImageUris?
@@ -114,6 +124,8 @@ public struct ScryCard: Codable, Equatable, Identifiable, Sendable {
     public var scryfallUri: String?
     public var printedName: String?
     public var flavorName: String?
+    /// Store pages of this printing (TCGplayer, Cardmarket, …).
+    public var purchaseUris: PurchaseUris?
 
     enum CodingKeys: String, CodingKey {
         case id, name, lang, set, rarity, finishes, prices, colors
@@ -126,6 +138,7 @@ public struct ScryCard: Codable, Equatable, Identifiable, Sendable {
         case scryfallUri = "scryfall_uri"
         case printedName = "printed_name"
         case flavorName = "flavor_name"
+        case purchaseUris = "purchase_uris"
     }
 
     public init(
@@ -168,6 +181,7 @@ public struct ScryCard: Codable, Equatable, Identifiable, Sendable {
         scryfallUri = try c.decodeIfPresent(String.self, forKey: .scryfallUri)
         printedName = try c.decodeIfPresent(String.self, forKey: .printedName)
         flavorName = try c.decodeIfPresent(String.self, forKey: .flavorName)
+        purchaseUris = try c.decodeIfPresent(PurchaseUris.self, forKey: .purchaseUris)
     }
 
     public var finishList: [Finish] { finishes.compactMap(Finish.init(rawValue:)) }

@@ -111,6 +111,10 @@ public struct InventoryItem: Codable, Equatable, Identifiable, Sendable {
     public var pricesUpdatedAt: String?
     /// Release date of the printing (Scryfall `released_at`, YYYY-MM-DD).
     public var releasedAt: String?
+    /// TCGplayer NM price 7 days before the price date (from the daily extract), for the 7-day change.
+    public var tcg7: Double?
+    /// Store pages of this printing (from Scryfall), for the Go buttons.
+    public var links: StoreLinks?
 
     public var id: String { key }
 
@@ -143,7 +147,7 @@ public struct InventoryItem: Codable, Equatable, Identifiable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case key, scryfallId, name, set, setName, number, rarity, colors, typeLine, image, finish, condition, copies, addedAt, updatedAt
-        case prices, ckBuylist, pricesUpdatedAt, releasedAt
+        case prices, ckBuylist, pricesUpdatedAt, releasedAt, tcg7, links
     }
 
     /// Lenient: older web backups may lack the optional fields.
@@ -168,6 +172,8 @@ public struct InventoryItem: Codable, Equatable, Identifiable, Sendable {
         ckBuylist = try c.decodeIfPresent(Double.self, forKey: .ckBuylist)
         pricesUpdatedAt = try c.decodeIfPresent(String.self, forKey: .pricesUpdatedAt)
         releasedAt = try c.decodeIfPresent(String.self, forKey: .releasedAt)
+        tcg7 = try c.decodeIfPresent(Double.self, forKey: .tcg7)
+        links = try c.decodeIfPresent(StoreLinks.self, forKey: .links)
     }
 
     public func statusCount(_ s: CopyStatus) -> Int { copies.filter { $0.status == s }.count }
@@ -177,6 +183,43 @@ public struct InventoryItem: Codable, Equatable, Identifiable, Sendable {
         if let p = prices.tcgplayer { return (p, .USD) }
         if let p = prices.cardmarket { return (p, .EUR) }
         return nil
+    }
+}
+
+/// Store pages of a printing; Card Kingdom comes from the daily extract (finish specific).
+public struct StoreLinks: Codable, Equatable, Sendable {
+    public var cardmarket: String?
+    public var tcgplayer: String?
+
+    public init(cardmarket: String? = nil, tcgplayer: String? = nil) {
+        self.cardmarket = cardmarket
+        self.tcgplayer = tcgplayer
+    }
+
+    public init(_ card: ScryCard) {
+        cardmarket = card.purchaseUris?.cardmarket
+        tcgplayer = card.purchaseUris?.tcgplayer
+    }
+
+    public subscript(site: Site) -> String? {
+        switch site {
+        case .cardmarket: return cardmarket
+        case .tcgplayer: return tcgplayer
+        case .cardkingdom: return nil
+        }
+    }
+}
+
+/// Prices of one item after a refresh.
+public struct ItemPrices: Equatable, Sendable {
+    public var prices: SitePrices
+    public var ckBuylist: Double?
+    public var tcg7: Double?
+
+    public init(prices: SitePrices, ckBuylist: Double? = nil, tcg7: Double? = nil) {
+        self.prices = prices
+        self.ckBuylist = ckBuylist
+        self.tcg7 = tcg7
     }
 }
 
@@ -266,6 +309,7 @@ public struct Inventory: Equatable, Sendable {
         item.ckBuylist = ck.buylist ?? item.ckBuylist
         item.pricesUpdatedAt = now
         if item.releasedAt == nil { item.releasedAt = card.releasedAt }
+        item.links = StoreLinks(card)
         let copy = Copy(status: status, addedAt: now)
         item.copies.append(copy)
         save(item, now: now)
@@ -283,6 +327,7 @@ public struct Inventory: Equatable, Sendable {
         item.ckBuylist = ck.buylist ?? item.ckBuylist
         item.pricesUpdatedAt = now
         if item.releasedAt == nil { item.releasedAt = card.releasedAt }
+        item.links = StoreLinks(card)
         save(item, now: now)
     }
 
@@ -338,6 +383,7 @@ public struct Inventory: Equatable, Sendable {
             moved.finish = finish
             moved.prices = SitePrices()
             moved.ckBuylist = nil
+            moved.tcg7 = nil
             moved.pricesUpdatedAt = nil
             save(moved)
         }
@@ -349,13 +395,17 @@ public struct Inventory: Equatable, Sendable {
     }
 
     /// Applies refreshed prices to every item of a printing.
-    public mutating func updatePrices(_ scryfallId: String, releasedAt: String? = nil, now: String = isoNow(), _ update: (Finish) -> (SitePrices, Double?)) {
+    public mutating func updatePrices(
+        _ scryfallId: String, releasedAt: String? = nil, links: StoreLinks? = nil, now: String = isoNow(), _ update: (Finish) -> ItemPrices
+    ) {
         for (key, var item) in byKey where item.scryfallId == scryfallId {
-            let (p, buylist) = update(item.finish)
-            item.prices = p
-            item.ckBuylist = buylist
+            let u = update(item.finish)
+            item.prices = u.prices
+            item.ckBuylist = u.ckBuylist
+            item.tcg7 = u.tcg7
             item.pricesUpdatedAt = now
             item.releasedAt = releasedAt ?? item.releasedAt
+            item.links = links ?? item.links
             item.updatedAt = now
             byKey[key] = item
         }
@@ -371,11 +421,24 @@ public struct Inventory: Equatable, Sendable {
         })
     }
 
-    /// Printings whose prices are older than a day (or missing a release date).
+    /// Store links for older items that had none.
+    public mutating func setLinks(_ scryfallId: String, _ links: StoreLinks) {
+        for (key, var item) in byKey where item.scryfallId == scryfallId {
+            item.links = links
+            byKey[key] = item
+        }
+    }
+
+    /// Printings that need Scryfall on a refresh: missing from the daily extract, or missing a release date / links.
+    public func needsScryfall(_ id: String, inExtract: Bool) -> Bool {
+        !inExtract || byKey.values.contains { $0.scryfallId == id && ($0.releasedAt == nil || $0.links == nil) }
+    }
+
+    /// Printings whose prices are older than a day (or missing a release date or store links).
     public func staleIds(now: Date = Date(), force: Bool = false) -> [String] {
         let cutoff = now.addingTimeInterval(-86_400)
         let stale = byKey.values.filter { i in
-            force || i.releasedAt == nil || (i.pricesUpdatedAt.flatMap(parseIso).map { $0 < cutoff } ?? true)
+            force || i.releasedAt == nil || i.links == nil || (i.pricesUpdatedAt.flatMap(parseIso).map { $0 < cutoff } ?? true)
         }
         return unique(stale.map(\.scryfallId).sorted())
     }
@@ -601,4 +664,47 @@ public func formatMoney(_ v: Double?, _ currency: Currency) -> String {
     guard let v else { return "—" }
     let s = String(format: "%.2f", v)
     return currency == .USD ? "$\(s)" : "\(s) €"
+}
+
+// MARK: - 7-day change (TCGplayer)
+
+public struct Mover: Equatable, Sendable {
+    public var item: InventoryItem
+    public var price: Double
+    /// Change of one copy over 7 days (USD).
+    public var change: Double
+    /// Change relative to the price 7 days ago (0.05 = +5 %).
+    public var pct: Double
+}
+
+/// Items whose TCGplayer price changed over the last 7 days, biggest money change first (per copy).
+public func movers(_ items: [InventoryItem], up: Bool, limit: Int = 20) -> [Mover] {
+    var out: [Mover] = []
+    for item in items where !item.copies.isEmpty {
+        guard let now = item.prices.tcgplayer, let then = item.tcg7 else { continue }
+        let change = ((now - then) * 100).rounded() / 100
+        if up ? change <= 0 : change >= 0 { continue }
+        out.append(Mover(item: item, price: now, change: change, pct: then > 0 ? change / then : 0))
+    }
+    out.sort { a, b in
+        if a.change != b.change { return up ? a.change > b.change : a.change < b.change }
+        return a.item.name < b.item.name
+    }
+    return Array(out.prefix(limit))
+}
+
+/// TCGplayer value of the copies priced now and 7 days ago, and its change; nil when no copy has both.
+public func valueChange(_ items: [InventoryItem], copies: (InventoryItem) -> Int = { $0.copies.count }) -> (value: Double, change: Double, pct: Double)? {
+    var value = 0.0, before = 0.0, n = 0
+    for item in items {
+        guard let now = item.prices.tcgplayer, let then = item.tcg7 else { continue }
+        let q = copies(item)
+        guard q > 0 else { continue }
+        value += now * Double(q)
+        before += then * Double(q)
+        n += q
+    }
+    guard n > 0 else { return nil }
+    let change = ((value - before) * 100).rounded() / 100
+    return (value, change, before > 0 ? change / before : 0)
 }

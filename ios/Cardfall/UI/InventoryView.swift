@@ -1,4 +1,5 @@
 import CardfallCore
+import Charts
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -16,6 +17,7 @@ struct InventoryView: View {
     @State private var share: ShareItem?
     @State private var importing: ImportKind?
     @State private var showTop = false
+    @State private var showMovers = false
     @State private var ckNote = ""
     @State private var pendingCsv: (rows: [ImportRow], skipped: Int, name: String)?
     @State private var pendingRestore: BackupFile?
@@ -96,6 +98,13 @@ struct InventoryView: View {
             .sheet(isPresented: $showTop) {
                 TopTenView().environmentObject(store).preferredColorScheme(.dark)
             }
+            .sheet(isPresented: $showMovers) {
+                MoversView { key in
+                    showMovers = false
+                    openItem = KeyBox(key: key)
+                }
+                .environmentObject(store).preferredColorScheme(.dark)
+            }
             .sheet(item: $share) { s in ActivityView(url: s.url).ignoresSafeArea() }
             .sheet(item: $importResult) { r in importResultView(r).preferredColorScheme(.dark) }
             .fileImporter(isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } }),
@@ -118,9 +127,10 @@ struct InventoryView: View {
                 Button("Cancel", role: .cancel) {}
             }
             .task {
-                let m = await app.ck.loadMeta()
+                let m = await app.daily.loadMeta()
                 let days = m.flatMap { parseIso($0.date + "T00:00:00Z") }.map { Int(Date().timeIntervalSince($0) / 86400) }
-                ckNote = m == nil ? "Card Kingdom prices are unavailable right now." : (days ?? 0) > 2 ? "Card Kingdom prices are from \(m!.date) (\(days!) days old)." : ""
+                ckNote = m == nil ? "Card Kingdom prices and price history are unavailable right now."
+                    : (days ?? 0) > 2 ? "Daily prices are from \(m!.date) (\(days!) days old)." : ""
                 await refresh(force: false)
             }
         }
@@ -137,12 +147,16 @@ struct InventoryView: View {
         let t = totals(list)
         let bl = buylistTotals(list)
         let cards = list.reduce(0) { $0 + qty($1) }
+        let week = valueChange(list) { qty($0) }
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(cards)").font(.largeTitle.bold()).contentTransition(.numericText(value: Double(cards)))
                 Text(cards == 1 ? "card" : "cards").foregroundStyle(Theme.muted)
                 Spacer()
-                if !store.items.isEmpty { Button("Top 10 ›") { showTop = true }.font(.subheadline) }
+                if store.items.contains(where: { $0.tcg7 != nil }) {
+                    Button("Movers ›") { showMovers = true }.font(.subheadline).buttonStyle(.borderless)
+                }
+                if !store.items.isEmpty { Button("Top 10 ›") { showTop = true }.font(.subheadline).buttonStyle(.borderless) }
             }
             HStack(alignment: .top, spacing: 14) {
                 ForEach(t, id: \.site) { s in
@@ -156,6 +170,13 @@ struct InventoryView: View {
                         Text(formatMoney(bl.value(status), .USD)).font(.headline.monospacedDigit()).foregroundStyle(Theme.good)
                         Text("CK buylist").font(.caption2).foregroundStyle(Theme.muted)
                     }
+                }
+            }
+            // Collection value change over 7 days, on TCGplayer (copies priced then and now).
+            if let week {
+                HStack(spacing: 6) {
+                    ChangeLabel(change: week.change, pct: week.pct, currency: .USD)
+                    Text("TCGplayer · 7 days").font(.caption).foregroundStyle(Theme.muted)
                 }
             }
             if !ckNote.isEmpty { Text(ckNote).font(.caption).foregroundStyle(Theme.ok) }
@@ -260,7 +281,7 @@ struct InventoryView: View {
 
     private func refresh(force: Bool) async {
         if force { busy = "Refreshing prices…" }
-        let n = await store.refreshPrices(client: app.scryfall, ck: app.ck, force: force)
+        let n = await store.refreshPrices(client: app.scryfall, daily: app.daily, force: force)
         busy = nil
         if force && store.lastRefreshError == nil { app.showToast("Updated \(n) cards") }
     }
@@ -294,7 +315,7 @@ struct InventoryView: View {
         busy = "Looking up cards on Scryfall…"
         defer { busy = nil }
         do {
-            let res = try await resolveImport(rows, client: app.scryfall, ck: app.ck) { done, total in
+            let res = try await resolveImport(rows, client: app.scryfall, ck: app.daily) { done, total in
                 Task { @MainActor in if total > 75 { busy = "Looking up cards… \(done)/\(total)" } }
             }
             store.update { inv in
@@ -361,7 +382,24 @@ struct ItemDetailView: View {
         _key = State(initialValue: key)
     }
 
+    /// Card Kingdom page of the open printing + finish (daily extract).
+    @State private var ckLink: String?
+
     private func rekey(_ k: String) { key = k }
+
+    /// Store page: exact when known (Scryfall links, the extract's Card Kingdom link), else a name search.
+    private func link(_ item: InventoryItem, _ site: Site) -> URL? {
+        let exact = site == .cardkingdom ? ckLink : item.links?[site]
+        return URL(string: exact ?? storeSearchLink(site, item.name))
+    }
+
+    private func loadLinks(_ item: InventoryItem) async {
+        ckLink = await app.daily.prices(item.scryfallId, item.finish).ckLink
+        // Items added before the Go buttons have no store links yet: one Scryfall lookup fills them in.
+        if item.links == nil, let card = try? await app.scryfall.cardsByIds([item.scryfallId]).first {
+            store.update { $0.setLinks(card.id, StoreLinks(card)) }
+        }
+    }
 
     var body: some View {
         if let item = store.inventory[key] {
@@ -380,23 +418,22 @@ struct ItemDetailView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(item.name).font(.title3.bold())
                         Text("\(item.setName) · #\(item.number)").font(.caption).foregroundStyle(Theme.muted)
-                        ForEach(Site.allCases, id: \.self) { s in
-                            HStack {
-                                Text(s.name).font(.caption).foregroundStyle(Theme.muted).frame(width: 92, alignment: .leading)
-                                Text(formatMoney(item.prices[s], s.currency)).font(.subheadline.bold().monospacedDigit())
-                                if s == .cardkingdom, let b = item.ckBuylist {
-                                    Text("buys \(formatMoney(b, .USD))").font(.caption).foregroundStyle(Theme.good)
-                                }
-                            }
-                        }
                     }
                     Spacer(minLength: 0)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Site.allCases, id: \.self) { s in
+                        PriceLine(site: s, value: item.prices[s], url: link(item, s))
+                    }
+                    if let b = item.ckBuylist {
+                        Text("Card Kingdom buys at \(formatMoney(b, .USD))").font(.caption).foregroundStyle(Theme.muted)
+                    }
                 }
                 Picker("Finish", selection: Binding(get: { item.finish }, set: { f in
                     var k = item.key
                     store.update { k = $0.setFinish(item.key, f) }
                     rekey(k)
-                    Task { await store.refreshPrices(client: app.scryfall, ck: app.ck, force: true) }
+                    Task { await store.refreshPrices(client: app.scryfall, daily: app.daily, force: true) }
                 })) {
                     ForEach(finishes, id: \.self) { Text($0.label).tag($0) }
                 }
@@ -416,10 +453,12 @@ struct ItemDetailView: View {
                     Spacer()
                     Button("+ Add copy") { store.update { $0.addCopyLike(item.key) } }.buttonStyle(PillButtonStyle())
                 }
+                PriceHistoryView(scryfallId: item.scryfallId, finish: item.finish)
             }
             .padding(16)
         }
         .background(Theme.bg)
+        .task(id: "\(item.scryfallId)|\(item.finish.rawValue)") { await loadLinks(item) }
         .confirmationDialog("Delete all copies of \(item.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 store.update { $0.deleteItem(item.key) }
@@ -502,6 +541,188 @@ struct TopTenView: View {
             .navigationTitle("Most valuable")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button { dismiss() } label: { Image(systemName: "xmark") } }
+        }
+    }
+}
+
+// MARK: Price history
+
+/// One store at a time (one currency, one axis): headline price + change over the range, a line chart with a
+/// touch-and-drag readout, 7/30/90-day ranges, low and high.
+struct PriceHistoryView: View {
+    @EnvironmentObject var app: AppModel
+    let scryfallId: String
+    let finish: Finish
+
+    @AppStorage("historySite") private var siteRaw = Site.tcgplayer.rawValue
+    @AppStorage("historyRange") private var range = 30
+    @State private var history: PriceHistory??
+    @State private var selected: Date?
+
+    private var site: Site { Site(rawValue: siteRaw) ?? .tcgplayer }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Price history").font(.caption.bold()).foregroundStyle(Theme.muted)
+            switch history {
+            case .none:
+                Text("Loading price history…").font(.caption).foregroundStyle(Theme.muted)
+            case .some(.none):
+                Text("No price history for this printing yet.").font(.caption).foregroundStyle(Theme.muted)
+            case .some(.some(let h)):
+                Picker("Store", selection: $siteRaw) {
+                    ForEach(Site.allCases, id: \.self) { Text($0.name).tag($0.rawValue) }
+                }
+                .pickerStyle(.segmented)
+                if let w = HistoryWindow(h, site: site, days: range) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(formatMoney(w.last, site.currency)).font(.title.bold().monospacedDigit())
+                        ChangeLabel(change: w.change, pct: w.pct, currency: site.currency)
+                    }
+                    Text("last \(range) days").font(.caption).foregroundStyle(Theme.muted)
+                    chart(w)
+                    Text("low \(formatMoney(w.low, site.currency)) · high \(formatMoney(w.high, site.currency))")
+                        .font(.caption).foregroundStyle(Theme.muted)
+                } else {
+                    Text("No \(site.name) prices in the last \(range) days.").font(.caption).foregroundStyle(Theme.muted)
+                }
+                Picker("Range", selection: $range) {
+                    ForEach([7, 30, 90], id: \.self) { Text("\($0) days").tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
+        }
+        .padding(12)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+        .task(id: "\(scryfallId)|\(finish.rawValue)") {
+            history = nil
+            let h = await app.daily.history(scryfallId, finish)
+            // Start on a store that has prices.
+            if let h, h.series[site] == nil, let s = Site.allCases.first(where: { h.series[$0] != nil }) { siteRaw = s.rawValue }
+            history = .some(h)
+        }
+    }
+
+    private struct Point: Identifiable {
+        let date: Date
+        let value: Double
+        var id: Date { date }
+    }
+
+    private static let dayFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    private func chart(_ w: HistoryWindow) -> some View {
+        // Days at noon UTC, so they show as the same calendar day in every time zone people live in.
+        let start = (Self.dayFormat.date(from: w.from) ?? Date()).addingTimeInterval(12 * 3600)
+        let points = w.values.enumerated().compactMap { i, v in v.map { Point(date: start.addingTimeInterval(Double(i) * 86_400), value: $0) } }
+        let pad = max((w.high - w.low) * 0.12, w.high * 0.02, 0.01)
+        let lo = max(0, w.low - pad), hi = w.high + pad
+        let sel = selected.flatMap { d in points.min { abs($0.date.timeIntervalSince(d)) < abs($1.date.timeIntervalSince(d)) } }
+        let end = start.addingTimeInterval(Double(max(w.values.count - 1, 0)) * 86_400)
+        return Chart {
+            ForEach(points) { p in
+                AreaMark(x: .value("Day", p.date), yStart: .value("Low", lo), yEnd: .value("Price", p.value))
+                    .foregroundStyle(Theme.accent.opacity(0.1))
+                LineMark(x: .value("Day", p.date), y: .value("Price", p.value))
+                    .foregroundStyle(Theme.accent)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            }
+            if let last = points.last, sel == nil {
+                PointMark(x: .value("Day", last.date), y: .value("Price", last.value)).foregroundStyle(Theme.accent).symbolSize(40)
+            }
+            if let sel {
+                RuleMark(x: .value("Day", sel.date))
+                    .foregroundStyle(Theme.muted)
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                        VStack(spacing: 1) {
+                            Text(formatMoney(sel.value, site.currency)).font(.caption.bold().monospacedDigit())
+                            Text(sel.date, format: .dateTime.month(.abbreviated).day()).font(.caption2).foregroundStyle(Theme.muted)
+                        }
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(Theme.panel2, in: RoundedRectangle(cornerRadius: 6))
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line))
+                    }
+                PointMark(x: .value("Day", sel.date), y: .value("Price", sel.value)).foregroundStyle(Theme.accent).symbolSize(60)
+            }
+        }
+        .chartYScale(domain: lo...hi)
+        .chartXScale(domain: start...max(end, start.addingTimeInterval(1)))
+        .chartXSelection(value: $selected)
+        .chartXAxis {
+            AxisMarks(values: [start, start.addingTimeInterval(end.timeIntervalSince(start) / 2), end]) { _ in
+                AxisValueLabel(format: .dateTime.month(.abbreviated).day()).foregroundStyle(Theme.muted)
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
+                AxisGridLine().foregroundStyle(Theme.line)
+                AxisValueLabel().foregroundStyle(Theme.muted)
+            }
+        }
+        .frame(height: 170)
+    }
+}
+
+// MARK: Movers
+
+/// Biggest TCGplayer price changes of the last 7 days, by money (per copy).
+struct MoversView: View {
+    @EnvironmentObject var store: InventoryStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var up = true
+    let open: (String) -> Void
+
+    var body: some View {
+        NavigationStack {
+            let list = movers(store.items, up: up)
+            List {
+                Picker("Direction", selection: $up) {
+                    Text("Up").tag(true)
+                    Text("Down").tag(false)
+                }
+                .pickerStyle(.segmented)
+                if list.isEmpty {
+                    Text(up ? "Nothing went up this week." : "Nothing went down this week.").foregroundStyle(Theme.muted)
+                }
+                ForEach(Array(list.enumerated()), id: \.offset) { n, m in
+                    Button { open(m.item.key) } label: {
+                        HStack(spacing: 10) {
+                            Text("\(n + 1)").font(.caption.monospacedDigit()).foregroundStyle(Theme.muted).frame(width: 18)
+                            AsyncImage(url: m.item.image.flatMap(URL.init(string:))) { $0.resizable().aspectRatio(contentMode: .fit) } placeholder: { Theme.panel2 }
+                                .frame(width: 36, height: 50).clipShape(RoundedRectangle(cornerRadius: 3))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(m.item.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                Text("\(m.item.set.uppercased()) #\(m.item.number) · \(formatMoney(m.price, .USD))"
+                                     + (m.item.finish != .nonfoil ? " · \(m.item.finish.label)" : ""))
+                                    .font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
+                            }
+                            Spacer()
+                            ChangeLabel(change: m.change, pct: m.pct, currency: .USD, stacked: true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .navigationTitle("Movers")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 0) {
+                        Text("Movers").font(.headline)
+                        Text("TCGplayer · 7 days").font(.caption2).foregroundStyle(Theme.muted)
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) { Button { dismiss() } label: { Image(systemName: "xmark") } }
+            }
         }
     }
 }

@@ -64,7 +64,8 @@ final class AppModel: ObservableObject {
     let scanLog = ScanLogStore()
     let sound = SoundPlayer()
     let scryfall = ScryfallClient(userAgent: "Cardfall-iOS/\(Config.version)")
-    let ck = CardKingdomPrices(base: Config.ckBase)
+    /// Daily price extract + history (Cardmarket, TCGplayer, Card Kingdom).
+    let daily = DailyPrices(base: Config.pricesBase)
 
     private var captureQueue: [Capture] = []
     private var reviewQueue: [(ScanEntry, Recognition, Data)] = []
@@ -89,7 +90,7 @@ final class AppModel: ObservableObject {
         applySettings()
         Task {
             _ = await scryfall.knownSetCodes()
-            await inventory.refreshPrices(client: scryfall, ck: ck)
+            await inventory.refreshPrices(client: scryfall, daily: daily)
         }
     }
 
@@ -414,7 +415,7 @@ final class AppModel: ObservableObject {
     private func pumpReview() {
         guard review == nil, !reviewQueue.isEmpty else { return }
         let (entry, rec, thumb) = reviewQueue.removeFirst()
-        let r = ReviewModel(entry: entry, rec: rec, thumb: thumb, duration: Double(settings.reviewMs) / 1000, client: scryfall, ck: ck, sound: sound)
+        let r = ReviewModel(entry: entry, rec: rec, thumb: thumb, duration: Double(settings.reviewMs) / 1000, client: scryfall, ck: daily, sound: sound)
         r.onInteract = { [weak self] _ in self?.updateActive() }
         r.onFinish = { [weak self] res in self?.reviewFinished(res) }
         review = r

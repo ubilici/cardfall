@@ -223,3 +223,104 @@ struct CreditFooter: View {
         .frame(maxWidth: .infinity)
     }
 }
+
+// MARK: Stores
+
+extension Site {
+    /// Short mark (design C) in a colour close to the store's own.
+    var mark: String {
+        switch self {
+        case .cardmarket: return "CM"
+        case .tcgplayer: return "TCG"
+        case .cardkingdom: return "CK"
+        }
+    }
+
+    var markColor: Color {
+        switch self {
+        case .cardmarket: return Color(hex: 0x1B3A6B)
+        case .tcgplayer: return Color(hex: 0x0B2F57)
+        case .cardkingdom: return Color(hex: 0xB3192B)
+        }
+    }
+}
+
+struct SiteMark: View {
+    let site: Site
+
+    var body: some View {
+        Text(site.mark)
+            .font(.system(size: 11, weight: .heavy))
+            .foregroundStyle(.white)
+            .frame(width: 34, height: 22)
+            .background(site.markColor, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(site == .tcgplayer ? Color(hex: 0x24507E) : .clear, lineWidth: 1))
+            .accessibilityLabel(site.name)
+    }
+}
+
+/// "Go ↗": opens the card's page on a store; dimmed while the link is unknown.
+struct GoButton: View {
+    let site: Site
+    let url: URL?
+
+    var body: some View {
+        let label = Text("Go ↗").font(.caption.bold()).lineLimit(1).fixedSize()
+            .padding(.horizontal, 10).padding(.vertical, 4)
+        if let url {
+            Link(destination: url) {
+                label.foregroundStyle(Theme.accent)
+                    .background(Theme.accent.opacity(0.1), in: Capsule())
+                    .overlay(Capsule().stroke(Color(hex: 0x2F5D70), lineWidth: 1))
+            }
+            .accessibilityLabel("Open on \(site.name)")
+        } else {
+            label.foregroundStyle(Theme.muted).overlay(Capsule().stroke(Theme.line, lineWidth: 1)).opacity(0.5)
+        }
+    }
+}
+
+/// One price row: mark · price · Go ↗. `value` nil + `loading` = still loading.
+struct PriceLine: View {
+    let site: Site
+    let value: Double?
+    var loading = false
+    let url: URL?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            SiteMark(site: site)
+            Text(loading ? "…" : formatMoney(value, site.currency))
+                .font(.body.bold().monospacedDigit()).lineLimit(1)
+            Spacer(minLength: 8)
+            GoButton(site: site, url: url)
+        }
+        .frame(minHeight: 28)
+    }
+}
+
+/// "▲ $1.20 (+4.6%)" in the good / bad colour; `stacked` puts the percentage on its own line.
+struct ChangeLabel: View {
+    let change: Double
+    let pct: Double
+    let currency: Currency
+    var stacked = false
+
+    var body: some View {
+        if abs(change) < 0.005 {
+            Text("no change").foregroundStyle(Theme.muted)
+        } else {
+            let up = change > 0
+            let money = "\(up ? "▲" : "▼") \(formatMoney(abs(change), currency))"
+            let p = String(format: "%@%.1f%%", up ? "+" : "−", abs(pct * 100))
+            if stacked {
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(money).font(.subheadline.bold().monospacedDigit()).foregroundStyle(up ? Theme.good : Theme.bad)
+                    Text(p).font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(Theme.muted)
+                }
+            } else {
+                Text("\(money) (\(p))").font(.subheadline.bold().monospacedDigit()).foregroundStyle(up ? Theme.good : Theme.bad)
+            }
+        }
+    }
+}

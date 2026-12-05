@@ -5,8 +5,8 @@ enum Config {
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
     static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0" }
 
-    /// Card Kingdom price shards published daily by the web app's Pages workflow.
-    static let ckBase = URL(string: "https://ubilici.github.io/cardfall/prices/ck/")!
+    /// Daily price extract (prices/v2) and price history (prices/hist), published by the web app's Pages workflow.
+    static let pricesBase = URL(string: "https://ubilici.github.io/cardfall/prices/")!
     static let authorURL = URL(string: "https://github.com/ubilici")!
 
     /// Output density of OCR crops: ~24 px/mm puts the collector text at ~30 px cap height.

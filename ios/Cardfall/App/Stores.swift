@@ -89,16 +89,19 @@ final class InventoryStore: ObservableObject {
 
     /// Refreshes prices older than a day (or all with `force`). Returns the number of printings updated.
     @discardableResult
-    func refreshPrices(client: ScryfallClient, ck: CardKingdomPrices, force: Bool = false) async -> Int {
+    func refreshPrices(client: ScryfallClient, daily: DailyPrices, force: Bool = false) async -> Int {
         guard !refreshing else { return 0 }
         let ids = inventory.staleIds(force: force)
         guard !ids.isEmpty else { return 0 }
         refreshing = true
         defer { refreshing = false }
         do {
-            let updates = try await fetchPriceUpdates(ids, client: client, ck: ck)
+            let inv0 = inventory
+            let updates = try await fetchPriceUpdates(ids, client: client, daily: daily) { inv0.needsScryfall($0, inExtract: $1) }
             update { inv in
-                for u in updates { inv.updatePrices(u.card.id, releasedAt: u.card.releasedAt) { u.prices($0) } }
+                for u in updates {
+                    inv.updatePrices(u.id, releasedAt: u.card?.releasedAt, links: u.card.map(StoreLinks.init)) { u.prices($0) }
+                }
             }
             lastRefreshError = nil
             return updates.count
