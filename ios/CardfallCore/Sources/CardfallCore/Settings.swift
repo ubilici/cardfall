@@ -88,6 +88,8 @@ public struct Calibration: Codable, Equatable, Sendable {
     public var videoH: Int
     public var zoom: Double?
     public var lens: LensChoice?
+    /// Focus lens position (0–1) locked after calibration, reapplied when the camera starts.
+    public var lensPosition: Double?
     public var collectorRoi: CardRect
     public var titleRoi: CardRect
     public var savedAt: String

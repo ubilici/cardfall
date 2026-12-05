@@ -1,0 +1,438 @@
+import AVFoundation
+import CardfallCore
+import SwiftUI
+import UIKit
+
+/// App state and the scan pipeline: camera → frame processor (motion, capture) → Vision recognition →
+/// review → inventory. Port of the web app's src/main.ts.
+@MainActor
+final class AppModel: ObservableObject {
+    enum Sheet: String, Identifiable {
+        case inventory, settings, log
+        var id: String { rawValue }
+    }
+
+    struct Toast: Equatable {
+        let id = UUID()
+        let text: String
+    }
+
+    struct Flight: Identifiable {
+        let id = UUID()
+        let image: URL
+        let from: CGRect
+    }
+
+    @Published var settings: Settings {
+        didSet { settingsChanged(old: oldValue) }
+    }
+
+    @Published private(set) var calibration: Calibration?
+    @Published private(set) var motionState: MotionState = .stopped
+    @Published private(set) var motionLevel = 0.0
+    @Published private(set) var quality: Quality?
+    @Published private(set) var frameSize: (w: Int, h: Int) = (0, 0)
+    @Published private(set) var processing = false
+    @Published private(set) var queued = 0
+    @Published private(set) var userPaused = false
+    @Published var sheet: Sheet? {
+        didSet { updateActive() }
+    }
+    @Published private(set) var calibrating = false
+    @Published private(set) var review: ReviewModel?
+    @Published private(set) var shutterCount = 0
+    @Published var toast: Toast?
+    @Published private(set) var undoEntryId: String?
+    @Published private(set) var cameraError: String?
+    @Published private(set) var started = false
+    @Published var flight: Flight?
+    /// Screen rectangle of the bottom-left counter (fly-to target).
+    @Published var counterFrame: CGRect = .zero
+    @Published private(set) var counterBump = 0
+
+    let camera = CameraController()
+    let frames = FrameProcessor()
+    let inventory = InventoryStore()
+    let scanLog = ScanLogStore()
+    let sound = SoundPlayer()
+    let scryfall = ScryfallClient(userAgent: "Cardfall-iOS/\(Config.version)")
+    let ck = CardKingdomPrices(base: Config.ckBase)
+
+    private var captureQueue: [Capture] = []
+    private var reviewQueue: [(ScanEntry, Recognition, Data)] = []
+    private var undoTask: Task<Void, Never>?
+    private var toastTask: Task<Void, Never>?
+
+    init() {
+        settings = Prefs.loadSettings()
+        calibration = Prefs.loadCalibration()
+        camera.onFrame = { [frames] pb in frames.process(pb) }
+        frames.onState = { [weak self] s, level in
+            self?.motionState = s
+            self?.motionLevel = level
+        }
+        frames.onQuality = { [weak self] q in self?.quality = q }
+        frames.onShutter = { [weak self] in self?.shutter() }
+        frames.onCapture = { [weak self] cap in self?.enqueue(cap) }
+        frames.onFrameSize = { [weak self] w, h in
+            self?.frameSize = (w, h)
+            self?.rebuildGeometry()
+        }
+        applySettings()
+        Task {
+            _ = await scryfall.knownSetCodes()
+            await inventory.refreshPrices(client: scryfall, ck: ck)
+        }
+    }
+
+    // MARK: Status
+
+    var statusText: String {
+        if !started { return "Starting…" }
+        if calibration == nil { return "Not calibrated" }
+        if processing || !captureQueue.isEmpty { return "Reading…" + (queued > 0 ? " (+\(queued))" : "") }
+        return motionState.label
+    }
+
+    var statusColor: Color {
+        if calibration == nil || !started { return Theme.muted }
+        if processing || !captureQueue.isEmpty { return Theme.ok }
+        switch motionState {
+        case .idle: return Theme.good
+        case .motion: return Theme.bad
+        case .settling: return Theme.ok
+        case .paused, .stopped: return Theme.muted
+        }
+    }
+
+    var geometry: CardGeometry? { frames.geom }
+
+    // MARK: Startup
+
+    func start() async {
+        do {
+            try await camera.start(settings: settings, zoom: calibration?.zoom, lensPosition: calibration?.lensPosition)
+            cameraError = nil
+            started = true
+            UIApplication.shared.isIdleTimerDisabled = true
+            if calibration == nil { openCalibration() }
+            if let cal = calibration { meterOnCollector(cal, lock: false) }
+            updateActive()
+        } catch {
+            cameraError = error.localizedDescription
+        }
+    }
+
+    /// Camera off in the background (iOS stops it anyway); back on, unchanged, when the app returns.
+    func scenePhaseChanged(_ p: ScenePhase) {
+        guard started else { return }
+        switch p {
+        case .active:
+            Task { await restartCamera() }
+            UIApplication.shared.isIdleTimerDisabled = true
+            frames.resetReference()
+        case .background:
+            camera.stop()
+            UIApplication.shared.isIdleTimerDisabled = false
+        default: break
+        }
+    }
+
+    private func settingsChanged(old: Settings) {
+        Prefs.save(settings)
+        applySettings()
+        if old.resolution != settings.resolution || old.lens != settings.lens {
+            Task { await restartCamera() }
+        }
+    }
+
+    private func applySettings() {
+        frames.sensitivity = settings.sensitivity
+        frames.stableMs = settings.stableMs
+        sound.enabled = settings.sound
+        sound.volume = Float(settings.volume)
+        sound.haptics = settings.haptics
+    }
+
+    func restartCamera() async {
+        do {
+            try await camera.start(settings: settings, zoom: calibration?.zoom, lensPosition: calibration?.lensPosition)
+        } catch {
+            cameraError = error.localizedDescription
+        }
+    }
+
+    // MARK: Geometry
+
+    func rebuildGeometry() {
+        guard let cal = calibration, frameSize.w > 0 else {
+            frames.geom = nil
+            return
+        }
+        if cal.aspectMismatch(frameSize.w, frameSize.h) {
+            frames.geom = nil
+            showToast("Camera picture changed shape since calibration — please recalibrate.")
+            openCalibration()
+            return
+        }
+        frames.geom = CardGeometry(cal, frameW: frameSize.w, frameH: frameSize.h)
+    }
+
+    /// Focus and exposure on the collector line (optionally locking focus there).
+    private func meterOnCollector(_ cal: Calibration, lock: Bool) {
+        guard frameSize.w > 0, let g = CardGeometry(cal, frameW: frameSize.w, frameH: frameSize.h) else { return }
+        let q = g.roiQuad(cal.collectorRoi)
+        let c = CGPoint(x: q.map(\.x).reduce(0, +) / 4 / Double(frameSize.w), y: q.map(\.y).reduce(0, +) / 4 / Double(frameSize.h))
+        Task {
+            if cal.lensPosition != nil && settings.lockFocus && !lock { return } // already locked at start
+            let lp = await camera.meter(at: c, lockAfter: lock)
+            if lock, let lp, var current = calibration {
+                current.lensPosition = lp
+                calibration = current
+                Prefs.save(current)
+            }
+        }
+    }
+
+    // MARK: Active state (motion detection runs only when nothing else is in front)
+
+    private func updateActive() {
+        frames.active = started && calibration != nil && !calibrating && sheet == nil && review == nil && !userPaused
+        frames.measureQuality = started && (calibrating || (sheet == nil && review == nil))
+    }
+
+    func togglePause() {
+        guard calibration != nil, !calibrating, sheet == nil, review == nil else { return }
+        userPaused.toggle()
+        updateActive()
+    }
+
+    func scanNow() {
+        guard calibration != nil else { return openCalibration() }
+        frames.forceCapture()
+    }
+
+    // MARK: Calibration
+
+    func openCalibration() {
+        sheet = nil
+        calibrating = true
+        camera.unlockFocus()
+        updateActive()
+    }
+
+    func cancelCalibration() {
+        calibrating = false
+        if let cal = calibration { meterOnCollector(cal, lock: settings.lockFocus) }
+        updateActive()
+    }
+
+    func saveCalibration(corners: [Point], collectorRoi: CardRect, titleRoi: CardRect) {
+        guard frameSize.w > 0 else { return }
+        let cal = Calibration(corners: corners, videoW: frameSize.w, videoH: frameSize.h, zoom: Double(camera.zoom), lens: settings.lens,
+                              collectorRoi: collectorRoi, titleRoi: titleRoi)
+        calibration = cal
+        Prefs.save(cal)
+        calibrating = false
+        userPaused = false
+        rebuildGeometry()
+        frames.resetReference()
+        meterOnCollector(cal, lock: settings.lockFocus)
+        updateActive()
+        showToast("Calibration saved")
+    }
+
+    /// Finds the card in the current frame (Vision rectangles) and picks the title side by reading both ways.
+    func autoDetect() async -> [Point]? {
+        let sets = await scryfall.knownSetCodes()
+        return await withCheckedContinuation { (cont: CheckedContinuation<[Point]?, Never>) in
+            frames.requestFrame { pb in
+                CVPixelBufferLockBaseAddress(pb, .readOnly)
+                let quad = CardDetector.detect(pb)
+                let luma = Luma(pb)?.all
+                CVPixelBufferUnlockBaseAddress(pb, .readOnly)
+                let W = CVPixelBufferGetWidth(pb), H = CVPixelBufferGetHeight(pb)
+                guard let quad, let luma else { return cont.resume(returning: nil) }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let q = CardDetector.pickTitleSide(quad, frame: luma, frameW: W, frameH: H, knownSets: sets)
+                    cont.resume(returning: q.map { Point(x: $0.x / Double(W), y: $0.y / Double(H)) })
+                }
+            }
+        }
+    }
+
+    // MARK: Capture → recognise → review
+
+    private func shutter() {
+        shutterCount += 1
+        sound.shutter()
+    }
+
+    private func enqueue(_ cap: Capture) {
+        captureQueue.append(cap)
+        queued = max(0, captureQueue.count - 1)
+        Task { await processQueue() }
+    }
+
+    private func processQueue() async {
+        guard !processing else { return }
+        processing = true
+        defer {
+            processing = false
+            queued = 0
+        }
+        while !captureQueue.isEmpty {
+            let cap = captureQueue.removeFirst()
+            queued = captureQueue.count
+            let reader = VisionCaptureReader(capture: cap)
+            let quality = cap.geom.quality(cap.collector, cap.geom.cal.collectorRoi)
+            let detectFoil = settings.detectFoil
+            let client = scryfall
+            var rec = await Task.detached(priority: .userInitiated) {
+                await recognize(reader: reader, lookup: client, detectFoil: detectFoil, quality: quality)
+            }.value
+            rec.log.insert("Collector crop at \(Int(Config.ocrPxPerMm)) px/mm, \(String(format: "%.1f", quality.pxPerMm)) camera px/mm, \(cap.frames) frame(s) averaged", at: 0)
+            let crops = await Task.detached(priority: .utility) { reader.crops() }.value
+            let thumbURL = "data:image/jpeg;base64," + cap.thumb.base64EncodedString()
+            let entry = ScanEntry(id: cap.id, thumb: thumbURL, crops: crops, rec: rec, time: cap.time)
+            scanLog.add(entry)
+            if rec.empty {
+                showToast("No card text found — empty zone? (kept in the scan log)")
+                continue
+            }
+            reviewQueue.append((entry, rec, cap.thumb))
+            pumpReview()
+        }
+    }
+
+    private func pumpReview() {
+        guard review == nil, !reviewQueue.isEmpty else { return }
+        let (entry, rec, thumb) = reviewQueue.removeFirst()
+        let r = ReviewModel(entry: entry, rec: rec, thumb: thumb, duration: Double(settings.reviewMs) / 1000, client: scryfall, ck: ck, sound: sound)
+        r.onInteract = { [weak self] _ in self?.updateActive() }
+        r.onFinish = { [weak self] res in self?.reviewFinished(res) }
+        review = r
+        updateActive()
+        r.begin()
+    }
+
+    /// Where the review's card image is on screen (for the flight into the counter).
+    var reviewCardFrame: CGRect = .zero
+
+    private func reviewFinished(_ res: ReviewModel.Result) {
+        if res.removed {
+            scanLog.remove(res.entry.id)
+        } else if let card = res.card {
+            var handle: CopyHandle?
+            inventory.update { inv in
+                handle = inv.addCopy(card, finish: res.finish, condition: settings.defaultCondition, status: settings.defaultStatus, ck: res.ck)
+            }
+            var e = res.entry
+            e.inventory = handle
+            scanLog.update(e.id) { $0 = e }
+            showUndo(e.id)
+            if let img = card.image(.normal).flatMap(URL.init(string:)), reviewCardFrame != .zero, !UIAccessibility.isReduceMotionEnabled {
+                flight = Flight(image: img, from: reviewCardFrame)
+            } else {
+                counterBump += 1
+            }
+        } else {
+            scanLog.update(res.entry.id) { $0 = res.entry }
+        }
+        review = nil
+        reviewCardFrame = .zero
+        updateActive()
+        pumpReview()
+    }
+
+    func flightLanded() {
+        flight = nil
+        counterBump += 1
+    }
+
+    // MARK: Undo
+
+    private func showUndo(_ id: String) {
+        undoEntryId = id
+        undoTask?.cancel()
+        undoTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            if !Task.isCancelled { self?.undoEntryId = nil }
+        }
+    }
+
+    func undoLast() {
+        guard let id = undoEntryId else { return }
+        undo(entryId: id)
+        undoEntryId = nil
+        showToast("Last card removed")
+    }
+
+    /// Removes the inventory copy a scan created, and the scan.
+    func undo(entryId id: String) {
+        if let e = scanLog.entries.first(where: { $0.id == id }), let h = e.inventory {
+            inventory.update { inv in
+                if let holder = inv.findCopy(h.copyId) { inv.removeCopy(holder.key, h.copyId) }
+            }
+        }
+        scanLog.remove(id)
+    }
+
+    // MARK: Toast
+
+    func showToast(_ text: String) {
+        toast = Toast(text: text)
+        toastTask?.cancel()
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 2_800_000_000)
+            if !Task.isCancelled { self?.toast = nil }
+        }
+    }
+
+    // MARK: Torch / zoom
+
+    func toggleTorch() { camera.setTorch(!camera.torchOn) }
+
+    // MARK: Debug export
+
+    func debugExport() -> URL? {
+        var context: [String: String] = [
+            "device": UIDevice.current.model,
+            "system": "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)",
+            "camera": camera.label,
+            "frame": "\(frameSize.w)x\(frameSize.h)",
+            "zoom": String(format: "%.2f", Double(camera.zoom)),
+            "wideZoom": String(format: "%.2f", Double(camera.wideZoom)),
+            "torch": camera.torchOn ? "on" : "off",
+            "screen": "\(Int(UIScreen.main.bounds.width))x\(Int(UIScreen.main.bounds.height))@\(UIScreen.main.scale)",
+        ]
+        if let lp = calibration?.lensPosition { context["lensPosition"] = String(format: "%.3f", lp) }
+        let payload = DebugExport(version: "\(Config.version) (\(Config.build))", userAgent: "Cardfall-iOS", context: context, settings: settings,
+                                  calibration: calibration, entries: scanLog.entries)
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? enc.encode(payload) else { return nil }
+        let day = String(isoNow().prefix(10))
+        return Files.temp("cardfall-scans-\(day).json", data)
+    }
+
+    // MARK: Backup
+
+    func backupFile() -> URL? {
+        let b = BackupFile(inventory: inventory.items, settings: settings, calibration: calibration)
+        guard let data = try? encodeBackup(b) else { return nil }
+        Prefs.lastBackup = Date()
+        return Files.temp("cardfall-backup-\(String(isoNow().prefix(10))).json", data)
+    }
+
+    func restore(_ b: BackupFile, replace: Bool) {
+        inventory.update { $0.importItems(b.inventory, replace: replace) }
+        settings = restoredSettings(current: settings, backup: b.settings)
+        if calibration == nil, let cal = b.calibration {
+            calibration = cal
+            Prefs.save(cal)
+            rebuildGeometry()
+        }
+        showToast("Restored \(inventory.inventory.copyCount) cards")
+    }
+}

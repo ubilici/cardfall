@@ -6,3 +6,9 @@ public/tesseract
 e2e/.cache
 test-results
 playwright-report
+
+# iOS (XcodeGen output and build products)
+ios/*.xcodeproj
+ios/build
+.build
+.swiftpm

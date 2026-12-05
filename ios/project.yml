@@ -1,0 +1,66 @@
+# XcodeGen spec: `cd ios && xcodegen generate` creates Cardfall.xcodeproj (not committed).
+# Signing team and bundle id are passed by the TestFlight workflow (see ios/README.md).
+name: Cardfall
+options:
+  bundleIdPrefix: app.cardfall
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.12.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+packages:
+  CardfallCore:
+    path: CardfallCore
+targets:
+  Cardfall:
+    type: application
+    platform: iOS
+    sources:
+      - path: Cardfall
+    dependencies:
+      - package: CardfallCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.cardfall.scanner
+        PRODUCT_NAME: Cardfall
+        INFOPLIST_KEY_CFBundleDisplayName: Cardfall
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: Cardfall reads the collector line and title of the cards you drop under the camera.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
+        INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleLightContent
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_UISupportsDocumentBrowser: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+        ENABLE_PREVIEWS: YES
+  CardfallTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: CardfallTests
+    dependencies:
+      - target: Cardfall
+      - package: CardfallCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.cardfall.scanner.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Cardfall:
+    build:
+      targets:
+        Cardfall: all
+        CardfallTests: [test]
+    test:
+      targets:
+        - CardfallTests

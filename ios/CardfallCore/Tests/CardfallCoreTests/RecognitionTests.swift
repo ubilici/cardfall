@@ -303,3 +303,20 @@ final class GeometryMotionSoundTests: XCTestCase {
         XCTAssertEqual(q.levels.resolution, .good)
     }
 }
+
+final class OcrAssemblyTests: XCTestCase {
+    func testLinesAndWords() {
+        func box(_ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double) -> OcrBox { OcrBox(x0: x0, y0: y0, x1: x1, y1: y1) }
+        // Vision split the second line into two runs; the first run comes last.
+        let frags = [
+            OcrFragment(text: "Kev Walker", box: box(200, 52, 320, 80), confidence: 0.5, words: [("Kev", box(200, 52, 240, 80)), ("Walker", box(250, 52, 320, 80))]),
+            OcrFragment(text: "0168 C", box: box(10, 10, 90, 38), confidence: 1, words: [("0168", box(10, 10, 70, 38)), ("C", box(80, 10, 90, 38))]),
+            OcrFragment(text: "DOM • EN", box: box(10, 50, 150, 78), confidence: 1, words: [("DOM", box(10, 50, 70, 78)), ("•", box(80, 55, 90, 70)), ("EN", box(100, 50, 150, 78))]),
+        ]
+        let r = assembleOcr(frags)
+        XCTAssertEqual(r.text, "0168 C\nDOM • EN Kev Walker")
+        XCTAssertEqual(r.words.map(\.line), [0, 0, 1, 1, 1, 1, 1])
+        XCTAssertEqual(r.confidence, 250.0 / 3, accuracy: 1e-9)
+        XCTAssertEqual(wordRanges("  DOM •  EN ").map(\.0), ["DOM", "•", "EN"])
+    }
+}
