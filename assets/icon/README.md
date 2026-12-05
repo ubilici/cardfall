@@ -4,18 +4,18 @@ The Cardfall mark: a sleeping winged cat-dragon curled up in its tail.
 
 | File | What |
 | --- | --- |
-| `mark.svg` | Vector silhouette, black, transparent background. The master shape. |
-| `mark-foil.svg` | The same shape with the holographic foil gradient. |
+| `mark.svg` / `.png` | Vector silhouette, black, transparent background. The master shape. |
+| `mark-foil.svg` / `.png` | The same shape with the holographic foil gradient, transparent background. Used in the README. |
 | `app-icon-foil.svg` / `.png` | **Current app icon.** Foil mark on a dark violet background. |
 | `app-icon-foil-maskable.svg` / `.png` | Foil icon with a smaller mark, inside Android's 80 % safe circle. |
 | `app-icon-light.svg` / `.png` | Alternative: black mark on an off-white background. |
 | `app-icon-dark.svg` / `.png` | Alternative: white mark on a black background. |
 
-The PNGs are 1024 × 1024, RGB (no transparency) and have square corners; iOS and Android mask them.
+The `app-icon-*` PNGs are 1024 × 1024, RGB (no transparency) and have square corners; iOS and Android mask them.
 
 ## Generated from `app-icon-foil.svg`
 
-- `assets/icon-1024.png` (README) and `ios/Cardfall/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png`
+- `assets/icon-1024.png` and `ios/Cardfall/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png`
 - `public/icon-512.png`, `public/icon-192.png`, `public/apple-touch-icon.png` (180), `public/favicon-32.png`
 - `public/icon-maskable-512.png` from `app-icon-foil-maskable.svg`
 
