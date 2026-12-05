@@ -1,9 +1,12 @@
 # Mox
 
-Mox is Cardfall's mascot. Mox is a small, sleepy winged cat-dragon who curls up in their own spiky tail.
-The app icon is Mox in the curled pose ([../icon/](../icon/)).
+Mox is Cardfall's mascot. Mox is a small, sleepy winged cat-dragon who curls up with their tail around them.
+The app icon is Mox in the curled pose ([../icon/](../icon/)), drawn by `scripts/icon.mjs`.
 
-This folder is the reference for new drawings, animations or a 3D model.
+This folder is the reference for new drawings, animations or a 3D model. Since 0.13.2 Mox is drawn in a
+simpler, cuter style (big round head, smooth tail with a heart-shaped tip). The character sheet below still
+shows the first, more detailed style: use it for the poses and turnaround, and the design rules below for the
+look.
 
 ![Mox character sheet](character-sheet.jpg)
 
@@ -19,21 +22,19 @@ This folder is the reference for new drawings, animations or a 3D model.
 
 ## Design rules
 
-- **Silhouette first.** Mox is drawn as one solid shape. Limbs, wing, tail and face are separated by thin
-  negative-space gaps, not by outlines. It must read at 32 px.
-- **Head:** a round cat head. Two crescent horns curve inward toward each other between two pointed cat
-  ears; the horns are taller than the ears.
-- **Face:** crescent eyes (closed or half closed: Mox is always sleepy), a small nose, a soft smile line.
-  No mouth opening, no teeth.
-- **Body:** compact and rounded like a curled-up cat; front paws tucked in front, the hind leg a round
-  haunch with a flat paw on the ground.
-- **Wings:** small bat wings that rise from the shoulders; a smooth leading edge and a scalloped trailing
-  edge. They stay small; they never cover the head.
-- **Tail:** long and thick, ending in a ring that wraps around the body; the outer edge is a row of
-  sawtooth spikes, the inner edge smooth. From the back, a row of spine plates runs from the head down the
-  back.
-- **Proportions:** follow the guide lines on the sheet. In the curled pose the wing reaches about the top of
-  the head and the tail ring hangs below the ground line.
+- **Cute and simple.** Few parts, round shapes, no fine detail. Mox must read at 32 px.
+- **Silhouette first.** Mox is drawn as one solid shape. Head, paws, body, wing and tail are separated by
+  even negative-space gaps, not by outlines.
+- **Head:** big and round (about half of the figure), a chibi cat head. Two short horns curve inward toward
+  each other between two pointed cat ears; the horn tips reach a little higher than the ear tips.
+- **Face:** two closed crescent eyes (Mox is always sleepy), a tiny triangle nose and a small `ω` smile.
+  No mouth opening, no teeth, no whiskers.
+- **Body:** a soft rounded loaf behind the head; two round front paws tucked in front; one arc marks the hind
+  leg.
+- **Wing:** one small bat wing rising from the back: a smooth leading edge, a pointed tip and a trailing edge
+  with three round scallops. It never covers the head.
+- **Tail:** smooth and tapering, it wraps around the bottom of the body and ends in a small heart-shaped
+  arrow tip in front, below the paws. No spikes.
 
 ## Colour
 

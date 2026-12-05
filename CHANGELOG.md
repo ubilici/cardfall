@@ -4,6 +4,14 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.13.2] — 2026-12-05
+
+### Changed
+- **Cuter, simpler app icon:** Mox is redrawn with a big round head, closed sleepy eyes, a tiny nose and an `ω`
+  smile, short horns, round paws, a small wing and a smooth tail with a heart-shaped tip (no spikes). Reads
+  better at small sizes (favicon, Home Screen). Same holographic foil on the dark background.
+- All icon files (sources and every generated size, web and iOS) are now drawn by `scripts/icon.mjs`.
+
 ## [0.13.1] — 2026-12-05
 
 ### Changed
