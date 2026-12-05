@@ -3,7 +3,8 @@
 Mox is Cardfall's mascot. Mox is a small, sleepy winged cat-dragon who curls up in their own spiky tail.
 The app icon is Mox in the curled pose ([../icon/](../icon/)).
 
-This folder is the reference for new drawings, animations or a 3D model.
+This folder is the reference for new drawings, animations or a 3D model. A 3D figurine (glTF + STL) and its
+generator are in [`3d/`](3d/).
 
 ![Mox character sheet](character-sheet.jpg)
 
