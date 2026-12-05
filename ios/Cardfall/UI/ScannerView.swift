@@ -201,12 +201,15 @@ private struct BottomBar: View {
                         .contentTransition(.numericText(value: Double(store.inventory.copyCount)))
                     HStack(spacing: 8) {
                         ForEach(t, id: \.site) { s in
-                            Text((s.site == .cardkingdom ? "CK " : "") + formatMoney(s.total, s.currency))
+                            Text((s.site == .cardkingdom ? "CK\u{00A0}" : "") + formatMoney(s.total, s.currency))
                                 .contentTransition(.numericText(value: s.total))
+                                .fixedSize()
                         }
                     }
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)

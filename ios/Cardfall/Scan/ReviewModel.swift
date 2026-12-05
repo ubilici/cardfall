@@ -138,6 +138,9 @@ final class ReviewModel: ObservableObject, Identifiable {
         }
     }
 
+    /// Demo screenshots: keeps the review open until `finishReview`.
+    func hold() { stopTimer() }
+
     private func stopTimer() {
         if let s = timerStart { timerElapsed += Date().timeIntervalSince(s) }
         timerStart = nil

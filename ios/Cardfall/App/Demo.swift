@@ -71,8 +71,11 @@ enum Demo {
         // Review: a foil mythic, matched by set + number.
         let thumb = cardImage.jpegData(compressionQuality: 0.7) ?? Data()
         app.demoReview(entry: entry(hero.0, finish: hero.1, foilUnsure: false), rec: recognition(hero.0, finish: hero.1, foilUnsure: false), thumb: thumb)
-        try await pause(2.2)
+        try await pause(1.5)
+        app.review?.hold()
+        try await pause(1)
         await snap("review")
+        app.review?.finishReview(removed: false)
         try await until(8) { app.review == nil }
         try await pause(1.5)
 
@@ -214,13 +217,13 @@ enum Demo {
         try? Data(text.utf8).write(to: dir.appendingPathComponent(name))
     }
 
-    /// Asks the CI job for a screenshot and waits until it is taken (at most 30 s).
+    /// Asks the CI job for a screenshot and waits until it is taken (at most 2 min).
     private static func snap(_ name: String) async {
         step += 1
         let file = String(format: "%02d-%@", step, name)
         mark(file + ".ready")
         let done = dir.appendingPathComponent(file + ".ready.done")
-        let end = Date().addingTimeInterval(30)
+        let end = Date().addingTimeInterval(120)
         while !FileManager.default.fileExists(atPath: done.path) && Date() < end { try? await pause(0.2) }
     }
 }
