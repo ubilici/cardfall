@@ -104,11 +104,9 @@ secrets and two one-time steps in Apple's portals. Full steps: [ios/README.md](.
 
 ## 7. New app icon (optional)
 
-- [ ] **What:** a new icon in the chosen direction (falling card landing inside viewfinder corners).
-- **How:** generate it with any image tool using the prompts in [icon-prompts.md](icon-prompts.md)
-  (five levels, minimal → detailed, plus shared constraints and a negative prompt).
-- **Format:** 1024 × 1024 PNG (or larger, square), no transparency, square corners. 2–3 candidates are fine;
-  Claude previews them at home-screen size and generates all icon sizes.
+- [x] **Delivered 2026-12-05:** a winged cat-dragon mark in three versions (holographic foil on dark, black on
+  light, white on dark). The foil version is the app icon for now; all three and the vector sources are in
+  [assets/icon/](../assets/icon/).
 
 ## 8. Decisions
 

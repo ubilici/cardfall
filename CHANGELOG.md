@@ -4,6 +4,13 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.12.1] — 2026-12-05
+
+### Changed
+- **New app icon:** a winged cat-dragon mark in holographic foil on a dark background, for the iOS app, the
+  web app (Home Screen, favicon) and the README. Android gets a separate maskable icon so the mark is never
+  cropped. Sources and two alternative versions (black on light, white on dark) are in `assets/icon/`.
+
 ## [0.12.0] — 2026-12-05
 
 ### Added
