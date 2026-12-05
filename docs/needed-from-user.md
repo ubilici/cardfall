@@ -10,6 +10,9 @@ Last updated: 2026-12-05
 
 ## A. iOS app: App Store Connect setup (needed for the first TestFlight build)
 
+**Status:** Apple Developer Program enrollment submitted on 2026-12-05, waiting for Apple's approval. The
+steps below can start once the membership is active.
+
 The native iOS app (`ios/`) is built by GitHub Actions and uploaded to TestFlight. That needs four repository
 secrets and two one-time steps in Apple's portals. Full steps: [ios/README.md](../ios/README.md) →
 "One-time setup in Apple's portals".
