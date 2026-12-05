@@ -1,6 +1,7 @@
 # App icon
 
-The Cardfall mark: a sleeping winged cat-dragon curled up in its tail.
+The Cardfall mark: **Mox**, the sleepy winged cat-dragon, curled up in their tail. Character reference:
+[../mox/](../mox/).
 
 | File | What |
 | --- | --- |

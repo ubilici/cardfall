@@ -112,7 +112,7 @@ secrets and two one-time steps in Apple's portals. Full steps: [ios/README.md](.
 
 ## 7. New app icon (optional)
 
-- [x] **Delivered 2026-12-05:** a winged cat-dragon mark in three versions (holographic foil on dark, black on
+- [x] **Delivered 2026-12-05:** Mox, the winged cat-dragon mark, in three versions (holographic foil on dark, black on
   light, white on dark). The foil version is the app icon for now; all three and the vector sources are in
   [assets/icon/](../assets/icon/).
 
