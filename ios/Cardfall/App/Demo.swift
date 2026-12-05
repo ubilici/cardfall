@@ -64,6 +64,7 @@ enum Demo {
             if let c = found.last { inv.addCopy(c.0, finish: c.1) }
         }
         app.demoStart(picture: picture, frame: (frameW, frameH), calibration: cal)
+        app.camera.showTorchForDemo()
         startFrames(app, picture)
         try await pause(2.5)
         await snap("scanner")

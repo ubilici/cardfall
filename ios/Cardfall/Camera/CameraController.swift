@@ -20,6 +20,10 @@ final class CameraController: NSObject, ObservableObject, AVCaptureVideoDataOutp
     @Published private(set) var label = ""
     @Published private(set) var hasTorch = false
     @Published private(set) var torchOn = false
+
+    /// Demo mode (simulator, no camera): shows the torch button as it is on a phone.
+    func showTorchForDemo() { hasTorch = true }
+
     /// Raw `videoZoomFactor`; on a virtual (multi-lens) device 1.0 is the ultra-wide.
     @Published private(set) var zoom: CGFloat = 1
     @Published private(set) var minZoom: CGFloat = 1
