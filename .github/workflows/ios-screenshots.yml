@@ -82,6 +82,32 @@ jobs:
           done
           [ -e "$DEMO/finished" ] || { echo "::error::Demo timed out"; xcrun simctl io "$UDID" screenshot screenshots/timeout.png; exit 1; }
           ls -la screenshots
+      - name: Crash report and app log (on failure)
+        if: failure()
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          ls -t ~/Library/Logs/DiagnosticReports/ 2>/dev/null | head -20 || true
+          f=$(ls -t ~/Library/Logs/DiagnosticReports/Cardfall* 2>/dev/null | head -1)
+          if [ -n "$f" ]; then
+            echo "== $f"
+            python3 - "$f" <<'PY'
+          import json, sys
+          text = open(sys.argv[1]).read()
+          head, _, body = text.partition("\n")
+          try:
+              r = json.loads(body)
+          except Exception:
+              print(text[:20000]); sys.exit()
+          print(json.dumps(r.get("exception"), indent=1), r.get("termination"))
+          t = r.get("threads", [])[r.get("faultingThread", 0)]
+          imgs = r.get("usedImages", [])
+          for fr in t.get("frames", [])[:40]:
+              img = imgs[fr["imageIndex"]].get("name", "?") if fr.get("imageIndex") is not None and fr["imageIndex"] < len(imgs) else "?"
+              print(img, fr.get("symbol", "?"), fr.get("sourceFile", ""), fr.get("sourceLine", ""))
+          PY
+          fi
+          xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'process == "Cardfall"' 2>/dev/null | grep -iE "fatal|crash|error|assert|precondition" | tail -60 || true
       - name: Screenshots in the log (JPEG, base64)
         # For readers that cannot download artifacts: decode the lines between the markers.
         if: always()
