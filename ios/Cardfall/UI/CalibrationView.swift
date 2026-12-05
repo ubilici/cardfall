@@ -162,26 +162,21 @@ struct CalibrationView: View {
 
     var body: some View {
         ZStack {
-            Canvas { ctx, _ in
-                _ = bridge.revision
-                let pts = model.corners.map(bridge.toView)
+            Canvas { [pts = cornerPoints, rois = roiPoints, dragging = model.dragging] ctx, _ in
                 if pts.count > 1 {
                     var p = Path()
                     p.addLines(pts)
                     if pts.count == 4 { p.closeSubpath() }
                     ctx.stroke(p, with: .color(Theme.ok), lineWidth: 2)
                 }
-                if let g = model.geometry(app.frameSize.w, app.frameSize.h) {
-                    let W = Double(g.frameW), H = Double(g.frameH)
-                    for (roi, color) in [(model.collectorRoi, Theme.accent), (model.titleRoi, Theme.title)] {
-                        var p = Path()
-                        p.addLines(g.roiQuad(roi).map { bridge.toView(Point(x: $0.x / W, y: $0.y / H)) })
-                        p.closeSubpath()
-                        ctx.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-                    }
+                for (quad, color) in rois {
+                    var p = Path()
+                    p.addLines(quad)
+                    p.closeSubpath()
+                    ctx.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
                 }
                 for (i, p) in pts.enumerated() {
-                    let r: CGFloat = model.dragging == i ? 14 : 10
+                    let r: CGFloat = dragging == i ? 14 : 10
                     let circle = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
                     ctx.fill(circle, with: .color(Theme.ok.opacity(0.25)))
                     ctx.stroke(circle, with: .color(Theme.ok), lineWidth: 2)
@@ -219,12 +214,26 @@ struct CalibrationView: View {
         .onDisappear { model.stop() }
     }
 
+    /// Corner handles in view points (computed on the main actor, drawn by the Canvas).
+    private var cornerPoints: [CGPoint] {
+        _ = bridge.revision
+        return model.corners.map { bridge.toView($0) }
+    }
+
+    private var roiPoints: [([CGPoint], Color)] {
+        guard let g = model.geometry(app.frameSize.w, app.frameSize.h) else { return [] }
+        let W = Double(g.frameW), H = Double(g.frameH)
+        return [(model.collectorRoi, Theme.accent), (model.titleRoi, Theme.title)].map { roi, color in
+            (g.roiQuad(roi).map { bridge.toView(Point(x: $0.x / W, y: $0.y / H)) }, color)
+        }
+    }
+
     private var dragGesture: some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { v in
                 if dragStart == nil {
                     // Nearest corner within reach, or a new corner where the finger went down.
-                    let pts = model.corners.map(bridge.toView)
+                    let pts = model.corners.map { bridge.toView($0) }
                     let near = pts.enumerated().map { ($0.offset, hypot($0.element.x - v.startLocation.x, $0.element.y - v.startLocation.y)) }
                         .filter { $0.1 < 36 }.min { $0.1 < $1.1 }?.0
                     if let i = near {

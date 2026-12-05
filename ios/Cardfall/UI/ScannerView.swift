@@ -224,22 +224,27 @@ struct ZoneOverlay: View {
     @EnvironmentObject var app: AppModel
     @ObservedObject var bridge: PreviewBridge
 
+    private var shapes: [(pts: [CGPoint], color: Color, dashed: Bool)] {
+        _ = bridge.revision
+        guard !app.calibrating, let g = app.geometry else { return [] }
+        let W = Double(g.frameW), H = Double(g.frameH)
+        let view = { (q: Quad) in q.map { bridge.toView(Point(x: $0.x / W, y: $0.y / H)) } }
+        let color: Color = app.userPaused ? Theme.muted : app.motionState == .motion ? Theme.bad : app.motionState == .settling ? Theme.ok : Theme.good
+        return [(view(g.quad), color.opacity(0.9), false),
+                (view(g.roiQuad(g.cal.collectorRoi)), Theme.accent, true),
+                (view(g.roiQuad(g.cal.titleRoi)), Theme.title, true)]
+    }
+
     var body: some View {
-        Canvas { ctx, _ in
-            _ = bridge.revision
-            guard !app.calibrating, let g = app.geometry else { return }
-            let W = Double(g.frameW), H = Double(g.frameH)
-            func path(_ q: Quad) -> Path {
+        // View points are computed here (main actor); the Canvas renderer only draws them.
+        let shapes = self.shapes
+        return Canvas { ctx, _ in
+            for s in shapes {
                 var p = Path()
-                let pts = q.map { bridge.toView(Point(x: $0.x / W, y: $0.y / H)) }
-                p.addLines(pts)
+                p.addLines(s.pts)
                 p.closeSubpath()
-                return p
+                ctx.stroke(p, with: .color(s.color), style: StrokeStyle(lineWidth: s.dashed ? 1.5 : 2, dash: s.dashed ? [6, 4] : []))
             }
-            let color: Color = app.userPaused ? Theme.muted : app.motionState == .motion ? Theme.bad : app.motionState == .settling ? Theme.ok : Theme.good
-            ctx.stroke(path(g.quad), with: .color(color.opacity(0.9)), lineWidth: 2)
-            ctx.stroke(path(g.roiQuad(g.cal.collectorRoi)), with: .color(Theme.accent), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-            ctx.stroke(path(g.roiQuad(g.cal.titleRoi)), with: .color(Theme.title), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
         }
     }
 }
