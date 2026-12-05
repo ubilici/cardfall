@@ -8,7 +8,7 @@ import UIKit
 ///
 /// The camera picture is replaced by a still picture of a real card (Scryfall image) on a table, served as
 /// frames to the calibration screen. The app then walks through its screens with real Scryfall cards: scanner,
-/// review, the Foil? question, inventory, settings, calibration and Free scan. Before each screen it writes
+/// review, the Foil? question, inventory (card sheet, price history, Movers), settings, calibration and Free scan. Before each screen it writes
 /// `Documents/demo/NN-name.ready` and waits for `NN-name.ready.done`; the CI job takes a simulator screenshot
 /// in between (.github/workflows/ios-screenshots.yml). `finished` (or `failed`) ends the run.
 @MainActor
@@ -89,9 +89,29 @@ enum Demo {
         try await pause(1.5)
         await snap("scanner-after")
 
+        // Today's prices, 7-day change and store links from the daily extract (as a refresh would bring them).
+        await app.inventory.refreshPrices(client: app.scryfall, daily: app.daily, force: true)
         app.sheet = .inventory
         try await pause(3)
         await snap("inventory")
+        if let key = app.inventory.items.first(where: { $0.scryfallId == hero.0.id })?.key {
+            app.demoRoute = .item(key)
+            try await pause(3)
+            await snap("card-sheet")
+            app.demoRoute = .itemHistory
+            try await pause(2)
+            await snap("price-history")
+            app.demoRoute = .close
+            try await pause(1.2)
+        }
+        if app.inventory.items.contains(where: { $0.tcg7 != nil }) {
+            app.demoRoute = .movers
+            try await pause(2)
+            await snap("movers")
+            app.demoRoute = .close
+            try await pause(1.2)
+        }
+        app.demoRoute = nil
         app.sheet = nil
         try await pause(1)
 

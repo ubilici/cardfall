@@ -92,7 +92,7 @@ struct InventoryView: View {
             .sheet(item: $openItem) { box in
                 ItemDetailView(key: box.key)
                     .environmentObject(app).environmentObject(store)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents(Config.demo ? [.large] : [.medium, .large])
                     .preferredColorScheme(.dark)
             }
             .sheet(isPresented: $showTop) {
@@ -106,6 +106,14 @@ struct InventoryView: View {
                 .environmentObject(store).preferredColorScheme(.dark)
             }
             .sheet(item: $share) { s in ActivityView(url: s.url).ignoresSafeArea() }
+            .onChange(of: app.demoRoute) { _, r in
+                switch r {
+                case .item(let k): openItem = KeyBox(key: k)
+                case .movers: showMovers = true
+                case .close: openItem = nil; showMovers = false
+                default: break
+                }
+            }
             .sheet(item: $importResult) { r in importResultView(r).preferredColorScheme(.dark) }
             .fileImporter(isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } }),
                           allowedContentTypes: importing == .backup ? [.json] : [.commaSeparatedText, .plainText]) { res in
@@ -411,7 +419,7 @@ struct ItemDetailView: View {
 
     private func content(_ item: InventoryItem) -> some View {
         let finishes: [Finish] = item.finish == .etched ? [.nonfoil, .foil, .etched] : [.nonfoil, .foil]
-        return ScrollView {
+        return ScrollViewReader { proxy in ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .top, spacing: 12) {
                     CardImage(url: item.image.flatMap(URL.init(string:)), foil: item.finish != .nonfoil, corner: 8).frame(width: 130)
@@ -453,9 +461,13 @@ struct ItemDetailView: View {
                     Spacer()
                     Button("+ Add copy") { store.update { $0.addCopyLike(item.key) } }.buttonStyle(PillButtonStyle())
                 }
-                PriceHistoryView(scryfallId: item.scryfallId, finish: item.finish)
+                PriceHistoryView(scryfallId: item.scryfallId, finish: item.finish).id("history")
             }
             .padding(16)
+        }
+        .onChange(of: app.demoRoute) { _, r in
+            if r == .itemHistory { withAnimation { proxy.scrollTo("history", anchor: .bottom) } }
+        }
         }
         .background(Theme.bg)
         .task(id: "\(item.scryfallId)|\(item.finish.rawValue)") { await loadLinks(item) }

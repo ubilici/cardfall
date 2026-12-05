@@ -56,6 +56,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var foundQuad: [Point]?
     /// Demo mode: the still picture shown instead of the camera.
     @Published private(set) var demoPicture: UIImage?
+    /// Demo mode: what the inventory should show next (opened by the demo walk-through, not by the user).
+    @Published var demoRoute: DemoRoute?
     private var foundTask: Task<Void, Never>?
 
     let camera = CameraController()
@@ -545,6 +547,11 @@ final class AppModel: ObservableObject {
 }
 
 // MARK: Demo (screenshots on a simulator; see Demo.swift)
+
+/// Inventory screens the demo opens: a card sheet, its price history (scrolled to), Movers, or none.
+enum DemoRoute: Equatable {
+    case item(String), itemHistory, movers, close
+}
 
 extension AppModel {
     /// A still picture instead of the camera, calibrated on the card in it. `frame` is the landscape frame
