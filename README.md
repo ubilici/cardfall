@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/icon-1024.png" width="96" alt="Cardfall icon">
+<img src="assets/icon/mark-foil.png" width="120" alt="Cardfall icon">
 
 # Cardfall
 

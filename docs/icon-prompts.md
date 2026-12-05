@@ -1,5 +1,8 @@
 # App icon prompts
 
+> **Superseded (2026-12-05):** the app now uses the winged cat-dragon mark in
+> [assets/icon/](../assets/icon/). The prompts below are kept for reference.
+
 Chosen direction: **A — a falling card landing inside viewfinder corners** ("drop it and it gets scanned").
 The corners match the app's calibrate (frame) icon, and the idea works for both Stand mode and Handheld mode.
 
