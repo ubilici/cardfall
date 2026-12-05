@@ -1,0 +1,143 @@
+name: Vision replay
+
+# Replays the stripped exports in tuning/ with both OCR engines: the web app's Tesseract (scripts/replay.mjs,
+# Linux) and the iOS app's Apple Vision (cardfall-replay, macOS). The comparison lands in the run summary and
+# as an artifact. Runs when the fixtures or the OCR code change, or by hand (optionally for one fixture).
+
+on:
+  push:
+    paths:
+      - 'tuning/**'
+      - 'ios/CardfallCore/Sources/**'
+      - 'ios/CardfallCore/Package.swift'
+      - 'src/recognize.ts'
+      - 'src/parse.ts'
+      - 'src/separator.ts'
+      - 'src/ocr.ts'
+      - 'src/imageproc.ts'
+      - 'src/replay.ts'
+      - 'scripts/replay*.mjs'
+      - '.github/workflows/vision-replay.yml'
+  workflow_dispatch:
+    inputs:
+      fixture:
+        description: 'One file in tuning/ (e.g. tuning/synthetic.json); empty = all'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vision-replay-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: list
+        env:
+          ONE: ${{ inputs.fixture }}
+        run: |
+          if [ -n "$ONE" ]; then
+            case "$ONE" in tuning/*.json) ;; *) echo "::error::fixture must be a tuning/*.json file"; exit 1 ;; esac
+            [ -f "$ONE" ] || { echo "::error::$ONE not found"; exit 1; }
+            LIST="$ONE"
+          else
+            LIST=$(ls tuning/*.json | tr '\n' ' ')
+          fi
+          echo "list=$LIST" >> "$GITHUB_OUTPUT"
+          echo "Fixtures: $LIST"
+
+  tesseract:
+    name: Tesseract (web)
+    needs: fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Replay
+        env:
+          LIST: ${{ needs.fixtures.outputs.list }}
+        run: |
+          mkdir -p out/web
+          for f in $LIST; do
+            echo "::group::$f"
+            node scripts/replay.mjs "$f" --json "out/web/$(basename "$f")"
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: replay-web
+          path: out/web/
+          retention-days: 30
+
+  vision:
+    name: Apple Vision (iOS)
+    needs: fixtures
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build cardfall-replay
+        run: swift build -c release --package-path ios/CardfallCore --product cardfall-replay
+      - name: Replay
+        env:
+          LIST: ${{ needs.fixtures.outputs.list }}
+        run: |
+          BIN="$(swift build -c release --package-path ios/CardfallCore --show-bin-path)/cardfall-replay"
+          mkdir -p out/vision
+          for f in $LIST; do
+            echo "::group::$f"
+            "$BIN" "$f" --json "out/vision/$(basename "$f")"
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: replay-vision
+          path: out/vision/
+          retention-days: 30
+
+  compare:
+    name: Compare
+    needs: [fixtures, tesseract, vision]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v7
+        with:
+          name: replay-web
+          path: out/web
+      - uses: actions/download-artifact@v7
+        with:
+          name: replay-vision
+          path: out/vision
+      - name: Compare
+        env:
+          LIST: ${{ needs.fixtures.outputs.list }}
+        run: |
+          mkdir -p out/compare
+          for f in $LIST; do
+            n=$(basename "$f" .json)
+            node scripts/replay-compare.mjs "out/web/$n.json" "out/vision/$n.json" --title "$n" > "out/compare/$n.md"
+            cat "out/compare/$n.md" >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+            cat "out/compare/$n.md"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: replay-compare
+          path: out/
+          retention-days: 30

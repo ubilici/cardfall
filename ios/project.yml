@@ -23,6 +23,9 @@ targets:
       - path: Cardfall
     dependencies:
       - package: CardfallCore
+        product: CardfallCore
+      - package: CardfallCore
+        product: CardfallVision
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.cardfall.scanner
@@ -51,6 +54,9 @@ targets:
     dependencies:
       - target: Cardfall
       - package: CardfallCore
+        product: CardfallCore
+      - package: CardfallCore
+        product: CardfallVision
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.cardfall.scanner.tests

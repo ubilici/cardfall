@@ -1,4 +1,5 @@
 import CardfallCore
+import CardfallVision
 import UIKit
 import XCTest
 @testable import Cardfall

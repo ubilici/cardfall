@@ -1,5 +1,6 @@
 import AVFoundation
 import CardfallCore
+import CardfallVision
 import SwiftUI
 import UIKit
 

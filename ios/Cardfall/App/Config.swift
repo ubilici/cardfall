@@ -1,3 +1,4 @@
+import CardfallVision
 import SwiftUI
 
 enum Config {
@@ -9,7 +10,7 @@ enum Config {
     static let authorURL = URL(string: "https://github.com/ubilici")!
 
     /// Output density of OCR crops: ~24 px/mm puts the collector text at ~30 px cap height.
-    static let ocrPxPerMm = 24.0
+    static let ocrPxPerMm = VisionCollector.pxPerMm
     static let averageFrames = 4
 }
 

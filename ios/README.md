@@ -23,6 +23,8 @@ Backups are the same JSON file as the web app's, so an inventory moves between t
 | Path | What |
 | --- | --- |
 | `CardfallCore/` | Swift package with the pure logic, ported one-to-one from `src/` (parsing, geometry, image processing, motion, foil check, recognition flow, inventory, CSV, backup, Scryfall and Card Kingdom clients, sound synthesis). Unit tests in `Tests/`. |
+| `CardfallCore/Sources/CardfallVision/` | Apple Vision text recognition and the collector OCR passes, shared by the app and the replay tool (iOS + macOS). |
+| `CardfallCore/Sources/cardfall-replay/` | macOS command-line replay of a debug export with Vision (see below). |
 | `Cardfall/` | The app: camera (`Camera/`), frame processing and Vision (`Scan/`), sounds (`Audio/`), state (`App/`), SwiftUI screens (`UI/`). |
 | `CardfallTests/` | Simulator tests: Vision OCR on rendered collector lines. |
 | `project.yml` | [XcodeGen](https://github.com/yonaskolb/XcodeGen) spec. The `.xcodeproj` is generated, not committed. |
@@ -40,6 +42,19 @@ To run the app on your own phone from Xcode:
 2. Change the bundle id if `app.cardfall.scanner` is taken.
 
 `swift test --package-path ios/CardfallCore` runs the core tests on macOS without a simulator.
+
+## Vision replay (Tesseract vs Vision on real scans)
+
+`cardfall-replay` re-reads the collector crops of a debug export (web or iOS) exactly the way the app does:
+the gray and binary passes, the ★ / • shape check and the merge. It scores each scan against the scan's final card,
+with the same rules and JSON report as the web replay (`scripts/replay.mjs`):
+
+```sh
+swift run -c release --package-path ios/CardfallCore cardfall-replay export.json --json vision.json
+```
+
+No Mac needed: the **Vision replay** workflow runs both engines on every file in [`tuning/`](../tuning/README.md)
+and shows the comparison in the run summary. Real exports go there stripped (`scripts/strip-export.mjs`).
 
 ## CI and TestFlight (no Mac needed)
 

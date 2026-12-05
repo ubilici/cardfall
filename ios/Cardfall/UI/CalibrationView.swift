@@ -1,4 +1,5 @@
 import CardfallCore
+import CardfallVision
 import SwiftUI
 import Vision
 

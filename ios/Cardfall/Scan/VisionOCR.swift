@@ -1,55 +1,9 @@
 import CardfallCore
+import CardfallVision
 import CoreGraphics
 import CoreImage
 import UIKit
 import Vision
-
-extension GrayImage {
-    /// 8-bit grayscale CGImage of the buffer.
-    var cgImage: CGImage? {
-        guard w > 0, h > 0, let provider = CGDataProvider(data: Data(data) as CFData) else { return nil }
-        return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(),
-                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: provider, decode: nil,
-                       shouldInterpolate: false, intent: .defaultIntent)
-    }
-
-    var pngData: Data? { cgImage.flatMap { UIImage(cgImage: $0).pngData() } }
-
-    /// data:image/png;base64,… (as in the web app's debug export).
-    var pngDataURL: String? { pngData.map { "data:image/png;base64," + $0.base64EncodedString() } }
-}
-
-/// Apple Vision text recognition (the engine behind Live Text): runs on-device on the Neural Engine.
-enum VisionOCR {
-    /// Recognises text in a dark-on-light crop. Word boxes come back in the image's pixels (top-left origin).
-    static func read(_ img: GrayImage, languageCorrection: Bool, customWords: [String] = []) throws -> OcrResult {
-        guard let cg = img.cgImage else { return OcrResult(text: "", confidence: 0) }
-        let t0 = Date()
-        let req = VNRecognizeTextRequest()
-        req.recognitionLevel = .accurate
-        req.usesLanguageCorrection = languageCorrection
-        req.recognitionLanguages = ["en-US"]
-        if !customWords.isEmpty { req.customWords = customWords }
-        try VNImageRequestHandler(cgImage: cg, orientation: .up, options: [:]).perform([req])
-        let W = Double(img.w), H = Double(img.h)
-        func px(_ r: CGRect) -> OcrBox {
-            OcrBox(x0: Double(r.minX) * W, y0: (1 - Double(r.maxY)) * H, x1: Double(r.maxX) * W, y1: (1 - Double(r.minY)) * H)
-        }
-        var frags: [OcrFragment] = []
-        for obs in req.results ?? [] {
-            guard let cand = obs.topCandidates(1).first else { continue }
-            let s = cand.string
-            var words: [(text: String, box: OcrBox)] = []
-            for (w, range) in wordRanges(s) {
-                if let r = try? cand.boundingBox(for: range) {
-                    words.append((w, px(r.boundingBox)))
-                }
-            }
-            frags.append(OcrFragment(text: s, box: px(obs.boundingBox), confidence: Double(cand.confidence), words: words))
-        }
-        return assembleOcr(frags, ms: Int(Date().timeIntervalSince(t0) * 1000))
-    }
-}
 
 /// One capture: the luma crops of the collector line and the title, copied from the frame at capture time.
 struct Capture: @unchecked Sendable {
@@ -66,17 +20,14 @@ struct Capture: @unchecked Sendable {
 /// OCR of one capture with Vision: two collector passes (normalised gray, then adaptive-binarised) and the title.
 struct VisionCaptureReader: CaptureReader {
     let capture: Capture
-    var passNames: [String] { ["gray", "binary"] }
+    var passNames: [String] { VisionCollector.passNames }
 
     private var raw: GrayImage {
         capture.geom.warp(capture.collector, capture.geom.cal.collectorRoi, pxPerMm: Config.ocrPxPerMm)
     }
 
     func collector(pass: Int) async throws -> (OcrResult, GrayImage) {
-        let norm = normalizeForOcr(raw).img
-        let padded = pad(norm, 16)
-        let input = pass == 0 ? padded : pad(adaptiveBinarize(norm, window: Int(3 * Config.ocrPxPerMm), t: 0.15), 16)
-        return (try VisionOCR.read(input, languageCorrection: false), padded)
+        try VisionCollector.read(raw, pass: pass)
     }
 
     func title() async throws -> OcrResult {
@@ -91,8 +42,7 @@ struct VisionCaptureReader: CaptureReader {
     /// Crops for the scan log (raw collector crop, binarised OCR input, title).
     func crops() -> ScanEntry.Crops {
         let r = raw
-        let bin = pad(adaptiveBinarize(normalizeForOcr(r).img, window: Int(3 * Config.ocrPxPerMm), t: 0.15), 16)
-        return ScanEntry.Crops(collector: r.pngDataURL, collectorOcr: bin.pngDataURL, title: titleImage().pngDataURL)
+        return ScanEntry.Crops(collector: r.pngDataURL, collectorOcr: VisionCollector.binaryInput(r).pngDataURL, title: titleImage().pngDataURL)
     }
 }
 

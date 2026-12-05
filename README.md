@@ -189,6 +189,11 @@ npm run build
 npm run replay -- path/to/cardfall-scans.json
 ```
 
+**Tesseract vs Apple Vision.** `cardfall-replay` (in `ios/CardfallCore`, macOS) replays the same export the
+way the iOS app reads it, with the same scoring and JSON report. The **Vision replay** workflow runs both
+engines on every stripped export in [`tuning/`](tuning/README.md) and puts the results side by side in the
+run summary (`scripts/replay-compare.mjs`).
+
 ### 🗺️ Code map
 
 | Path | What |
@@ -202,6 +207,7 @@ npm run replay -- path/to/cardfall-scans.json
 | `src/session.ts`, `src/sound.ts`, `src/store.ts` | Scan log + debug export, Web Audio sounds, settings/calibration storage |
 | `src/ui/*` | Calibration, review, inventory, scan log, settings, effects |
 | `src/replay.ts`, `replay.html`, `scripts/replay.mjs` | Replay tool |
+| `scripts/replay-compare.mjs`, `scripts/strip-export.mjs`, `tuning/` | Tesseract vs Vision comparison, replay fixtures |
 | `scripts/fetch-ck-prices.mjs` | Card Kingdom extract from MTGJSON |
 | `public/sw.js` | Service worker |
 | `ios/` | Native iOS app: `CardfallCore` Swift package (logic ported from `src/`), SwiftUI app, XcodeGen spec |
