@@ -8,6 +8,8 @@ import { refreshInventoryPrices } from './prices';
 import { configureSound, playShutter, unlockAudio } from './sound';
 import { averageFrames, CardGeometry, captureFrame, recognize, type Capture, type Recognition } from './recognize';
 import { knownSetCodes } from './scryfall';
+import { findCardQuad, geometryForCorners, pickTitleSide } from './cardFinder';
+import type { Point } from './geometry';
 import { addEntry, allEntries, entryFromRecognition, loadSession, removeEntry, setExportContext, updateEntry, type ScanEntry } from './session';
 import { aspectMismatch, loadCalibration, loadSettings, saveCalibration, type Calibration } from './store';
 import { CalibrationView } from './ui/calibrate';
@@ -71,11 +73,15 @@ const STATE_TEXT: Record<MotionState, string> = {
 
 function updateStatus() {
   let text = STATE_TEXT[motion.state];
-  let cls = motion.state;
-  if (!calibration) {
+  let cls: string = motion.state;
+  if (freeMode()) {
+    text = finding ? 'Finding card…' : 'Tap a card to scan';
+    cls = finding ? 'settling' : 'idle';
+  } else if (!calibration) {
     text = 'Not calibrated';
     cls = 'stopped';
-  } else if (processing || captureQueue.length) {
+  }
+  if (processing || captureQueue.length) {
     text = `Reading… ${captureQueue.length ? `(+${captureQueue.length})` : ''}`;
     cls = 'settling';
   }
@@ -107,7 +113,7 @@ function updateCounter() {
 
 function rebuildGeometry() {
   geom = null;
-  if (!calibration || !camera.width) return;
+  if (freeMode() || !calibration || !camera.width) return;
   if (aspectMismatch(calibration, camera.width, camera.height)) {
     toast('Camera picture changed shape since calibration — please recalibrate.');
     openCalibration();
@@ -206,9 +212,65 @@ function setUserPaused(on: boolean, animate = true) {
 }
 pauseBadge.addEventListener('animationend', () => pauseBadge.classList.remove('resumed'));
 stage.addEventListener('click', () => {
-  if (!geom || panelOpen || review.isOpen || !$('#start').hidden) return;
+  if (panelOpen || review.isOpen || !$('#start').hidden) return;
+  if (freeMode()) return void freeScan();
+  if (!geom) return;
   setUserPaused(!userPaused);
 });
+
+// ---- Free scan: tap a card on screen → find it → read it ---------------------------------
+
+const freeMode = () => settings.scanMode === 'free';
+let finding = false;
+/** The card outline found by the last tap (video px), shown briefly over the picture. */
+let found: { quad: Point[]; until: number } | null = null;
+
+async function freeScan() {
+  if (finding || !camera.width) return;
+  finding = true;
+  updateStatus();
+  try {
+    const frame = grabber.grab(video);
+    const quad = findCardQuad(frame);
+    if (!quad) {
+      toast('No card found — hold the phone over one card (whole card in view) and tap it.', 3000);
+      return;
+    }
+    const side = await pickTitleSide(grabber, quad, camera.width, camera.height);
+    const g = geometryForCorners(side.quad, camera.width, camera.height);
+    if (!g) {
+      toast('Card shape not clear — tap again.', 2500);
+      return;
+    }
+    found = { quad: side.quad, until: performance.now() + 1200 };
+    shutter();
+    playShutter();
+    // The frame grabbed for the search is the capture (the card may move once the phone does).
+    const cap = captureFrame(video, grabber, g);
+    captureQueue.push(cap);
+    void processQueue();
+  } finally {
+    finding = false;
+    updateStatus();
+  }
+}
+
+/** Switches between Card drop and Free scan (settings). */
+function applyScanMode() {
+  const free = freeMode();
+  calibrateBtn.hidden = free;
+  if (free) {
+    motion.stop();
+    geom = null;
+    qualityEl.replaceChildren();
+    setUserPaused(false, false);
+  } else {
+    rebuildGeometry();
+    if (!calibration && camera.width) openCalibration();
+    else startMotion(true);
+  }
+  updateStatus();
+}
 
 /** First card in the inventory: ask the browser to keep our storage (no prompt in Chrome/Safari). */
 function askPersistenceOnce() {
@@ -248,7 +310,8 @@ function drawOverlay() {
   requestAnimationFrame(drawOverlay);
   if (!calibView.el.hidden) return;
   const ctx = fitCanvas(overlay);
-  meterEl.style.width = `${Math.min(100, motion.level * 1000)}%`;
+  meterEl.style.width = `${freeMode() ? 0 : Math.min(100, motion.level * 1000)}%`;
+  if (found && performance.now() < found.until) strokePoly(ctx, found.quad.map((p) => mapper.toLocal(p)), '#3ddc97', 3);
   if (!geom) return;
   const loc = (q: { x: number; y: number }[]) => q.map((p) => mapper.toLocal(p));
   strokePoly(ctx, loc(geom.quad), STATE_COLOR[motion.state], 3);
@@ -346,7 +409,12 @@ async function ensureCameraLive() {
   }
 }
 
+let lastMode = settings.scanMode;
 async function onSettingsChange(s: typeof settings, cameraChanged: boolean) {
+  if (s.scanMode !== lastMode) {
+    lastMode = s.scanMode;
+    applyScanMode();
+  }
   motion.sensitivity = s.sensitivity;
   motion.stableMs = s.stableMs;
   review.showDebug = s.advanced && s.showDebug;
@@ -363,6 +431,7 @@ calibrateBtn.onclick = openCalibration;
 counterEl.onclick = () => openPanel(inventoryView);
 $('#btn-settings').onclick = () => openPanel(settingsView);
 $('#btn-scan').onclick = () => {
+  if (freeMode()) return void freeScan();
   if (!geom) return openCalibration();
   motion.forceCapture();
 };
@@ -428,7 +497,8 @@ async function startCamera() {
   // The calibrated zoom, else 1.0× (browsers may open a multi-lens camera at another zoom).
   if (camera.caps.zoom) await camera.setZoom(camera.clampZoom(calibration?.zoom ?? DEFAULT_ZOOM)).catch(() => undefined);
   rebuildGeometry();
-  if (!calibration) openCalibration();
+  if (freeMode()) applyScanMode();
+  else if (!calibration) openCalibration();
   else if (geom) startMotion(true);
   updateStatus();
 }
@@ -517,6 +587,7 @@ initOcr((status, progress) => {
     updateStatus();
   },
 );
+calibrateBtn.hidden = freeMode();
 requestAnimationFrame(drawOverlay);
 setInterval(pollQuality, 1000);
 updateStatus();

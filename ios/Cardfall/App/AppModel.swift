@@ -49,6 +49,11 @@ final class AppModel: ObservableObject {
     /// Screen rectangle of the bottom-left counter (fly-to target).
     @Published var counterFrame: CGRect = .zero
     @Published private(set) var counterBump = 0
+    /// Free scan: a tap is being turned into a capture (focus, find the card, pick its title side).
+    @Published private(set) var finding = false
+    /// Free scan: the card outline the last tap found (normalised frame points), shown briefly.
+    @Published private(set) var foundQuad: [Point]?
+    private var foundTask: Task<Void, Never>?
 
     let camera = CameraController()
     let frames = FrameProcessor()
@@ -87,16 +92,21 @@ final class AppModel: ObservableObject {
 
     // MARK: Status
 
+    var freeMode: Bool { settings.scanMode == .free }
+
     var statusText: String {
         if !started { return "Starting…" }
-        if calibration == nil { return "Not calibrated" }
         if processing || !captureQueue.isEmpty { return "Reading…" + (queued > 0 ? " (+\(queued))" : "") }
+        if freeMode { return finding ? "Finding card…" : "Tap a card to scan" }
+        if calibration == nil { return "Not calibrated" }
         return motionState.label
     }
 
     var statusColor: Color {
-        if calibration == nil || !started { return Theme.muted }
-        if processing || !captureQueue.isEmpty { return Theme.ok }
+        if !started { return Theme.muted }
+        if processing || !captureQueue.isEmpty || finding { return Theme.ok }
+        if freeMode { return Theme.good }
+        if calibration == nil { return Theme.muted }
         switch motionState {
         case .idle: return Theme.good
         case .motion: return Theme.bad
@@ -111,12 +121,14 @@ final class AppModel: ObservableObject {
 
     func start() async {
         do {
-            try await camera.start(settings: settings, zoom: calibration?.zoom, lensPosition: calibration?.lensPosition)
+            try await startCamera()
             cameraError = nil
             started = true
             UIApplication.shared.isIdleTimerDisabled = true
-            if calibration == nil { openCalibration() }
-            if let cal = calibration { meterOnCollector(cal, lock: false) }
+            if !freeMode {
+                if calibration == nil { openCalibration() }
+                if let cal = calibration { meterOnCollector(cal, lock: false) }
+            }
             updateActive()
         } catch {
             cameraError = error.localizedDescription
@@ -141,9 +153,36 @@ final class AppModel: ObservableObject {
     private func settingsChanged(old: Settings) {
         Prefs.save(settings)
         applySettings()
-        if old.resolution != settings.resolution || old.lens != settings.lens {
+        if old.scanMode != settings.scanMode {
+            applyScanMode()
+        } else if old.resolution != settings.resolution || old.lens != settings.lens {
             Task { await restartCamera() }
         }
+    }
+
+    /// Card drop uses the calibration (zoom, locked focus, motion capture); Free scan uses none of it.
+    private func applyScanMode() {
+        userPaused = false
+        foundQuad = nil
+        rebuildGeometry()
+        Task {
+            await restartCamera()
+            if freeMode {
+                camera.unlockFocus()
+            } else if calibration == nil {
+                openCalibration()
+            } else {
+                frames.resetReference()
+            }
+            updateActive()
+        }
+        updateActive()
+    }
+
+    /// Starts the camera with the calibrated zoom and focus (Card drop) or the main lens and autofocus (Free scan).
+    private func startCamera() async throws {
+        let cal = freeMode ? nil : calibration
+        try await camera.start(settings: settings, zoom: cal?.zoom, lensPosition: cal?.lensPosition)
     }
 
     private func applySettings() {
@@ -156,7 +195,7 @@ final class AppModel: ObservableObject {
 
     func restartCamera() async {
         do {
-            try await camera.start(settings: settings, zoom: calibration?.zoom, lensPosition: calibration?.lensPosition)
+            try await startCamera()
         } catch {
             cameraError = error.localizedDescription
         }
@@ -165,7 +204,7 @@ final class AppModel: ObservableObject {
     // MARK: Geometry
 
     func rebuildGeometry() {
-        guard let cal = calibration, frameSize.w > 0 else {
+        guard !freeMode, let cal = calibration, frameSize.w > 0 else {
             frames.geom = nil
             return
         }
@@ -197,8 +236,18 @@ final class AppModel: ObservableObject {
     // MARK: Active state (motion detection runs only when nothing else is in front)
 
     private func updateActive() {
-        frames.active = started && calibration != nil && !calibrating && sheet == nil && review == nil && !userPaused
-        frames.measureQuality = started && (calibrating || (sheet == nil && review == nil))
+        frames.active = !freeMode && started && calibration != nil && !calibrating && sheet == nil && review == nil && !userPaused
+        frames.measureQuality = started && (calibrating || (!freeMode && sheet == nil && review == nil))
+    }
+
+    /// A tap on the camera picture: Free scan reads the card there; Card drop pauses / resumes capture.
+    func tapped(at p: Point) {
+        if freeMode {
+            guard sheet == nil, review == nil else { return }
+            Task { await freeScan(at: p) }
+        } else {
+            togglePause()
+        }
     }
 
     func togglePause() {
@@ -208,8 +257,57 @@ final class AppModel: ObservableObject {
     }
 
     func scanNow() {
+        if freeMode {
+            Task { await freeScan(at: nil) }
+            return
+        }
         guard calibration != nil else { return openCalibration() }
         frames.forceCapture()
+    }
+
+    // MARK: Free scan
+
+    /// Focus where the user tapped, find the card (the one under the finger first), pick its title side by
+    /// reading the collector line both ways, then capture it like a drop.
+    func freeScan(at tap: Point?) async {
+        guard started, !finding else { return }
+        finding = true
+        defer { finding = false }
+        if let tap { _ = await camera.meter(at: CGPoint(x: tap.x, y: tap.y), lockAfter: false) }
+        let sets = await scryfall.knownSetCodes()
+        let cap: Capture? = await withCheckedContinuation { cont in
+            frames.requestFrame { pb in
+                CVPixelBufferLockBaseAddress(pb, .readOnly)
+                let quad = CardDetector.detect(pb, near: tap)
+                let luma = quad == nil ? nil : Luma(pb)?.all
+                CVPixelBufferUnlockBaseAddress(pb, .readOnly)
+                let W = CVPixelBufferGetWidth(pb), H = CVPixelBufferGetHeight(pb)
+                guard let quad, let luma else { return cont.resume(returning: nil) }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let q = CardDetector.pickTitleSide(quad, frame: luma, frameW: W, frameH: H, knownSets: sets)
+                    let cal = Calibration(corners: q.map { Point(x: $0.x / Double(W), y: $0.y / Double(H)) }, videoW: W, videoH: H)
+                    guard let g = CardGeometry(cal, frameW: W, frameH: H) else { return cont.resume(returning: nil) }
+                    // Upright gray picture of the whole card for the scan log and the "not recognised" review.
+                    let card = g.warp(luma, CardRect(u0: 0, v0: 0, u1: 1, v1: 1), pxPerMm: 4)
+                    let thumb = card.cgImage.flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.7) } ?? Data()
+                    cont.resume(returning: Capture(id: newId(), time: Date(), geom: g, collector: luma.crop(g.roiBox(cal.collectorRoi)),
+                                                   title: luma.crop(g.roiBox(cal.titleRoi)), thumb: thumb))
+                }
+            }
+        }
+        guard let cap else {
+            showToast("No card found — hold the phone over one card (whole card in view) and tap it.")
+            sound.fail()
+            return
+        }
+        foundQuad = cap.geom.cal.corners
+        foundTask?.cancel()
+        foundTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            if !Task.isCancelled { self?.foundQuad = nil }
+        }
+        shutter()
+        enqueue(cap)
     }
 
     // MARK: Calibration

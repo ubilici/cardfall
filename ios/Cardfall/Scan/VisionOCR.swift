@@ -99,7 +99,9 @@ struct VisionCaptureReader: CaptureReader {
 /// "Auto" calibration: finds the card outline with Vision's rectangle detector, then picks the title side by
 /// reading the collector line both ways round.
 enum CardDetector {
-    static func detect(_ pb: CVPixelBuffer) -> Quad? {
+    /// The card outline in a frame (pixels), or nil. With `near` (normalised frame point, e.g. where the user
+    /// tapped), a card under that point wins over a bigger one elsewhere.
+    static func detect(_ pb: CVPixelBuffer, near: Point? = nil) -> Quad? {
         let W = Double(CVPixelBufferGetWidth(pb)), H = Double(CVPixelBufferGetHeight(pb))
         let req = VNDetectRectanglesRequest()
         req.minimumAspectRatio = 0.4
@@ -122,8 +124,24 @@ enum CardDetector {
         func area(_ q: Quad) -> Double {
             abs((0..<4).reduce(0.0) { $0 + q[$1].x * q[($1 + 1) % 4].y - q[($1 + 1) % 4].x * q[$1].y }) / 2
         }
+        if let n = near {
+            let p = Point(x: n.x * W, y: n.y * H)
+            if let hit = cardLike.filter({ contains($0, p) }).min(by: { area($0) < area($1) }) { return orderCardQuad(hit) }
+        }
         guard let best = cardLike.max(by: { area($0) < area($1) }) else { return nil }
         return orderCardQuad(best)
+    }
+
+    /// Point inside a convex quad (same side of every edge).
+    static func contains(_ q: Quad, _ p: Point) -> Bool {
+        var sign = 0.0
+        for i in 0..<4 {
+            let a = q[i], b = q[(i + 1) % 4]
+            let c = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
+            if c == 0 { continue }
+            if sign == 0 { sign = c } else if (c > 0) != (sign > 0) { return false }
+        }
+        return true
     }
 
     /// Of a quad and its 180° turn, the one whose collector line reads better.

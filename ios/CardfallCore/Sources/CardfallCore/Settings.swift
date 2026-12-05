@@ -16,7 +16,28 @@ public enum LensChoice: String, Codable, CaseIterable, Sendable {
 }
 
 /// App settings. The keys shared with the web app have the same names, so a web backup's settings apply.
+/// Card drop: phone in the drop stand, cards captured as they land. Free scan: tap a card on screen to read it.
+/// Raw values match the web app's settings, so backups carry the choice across.
+public enum ScanMode: String, Codable, CaseIterable, Sendable {
+    case drop, free
+
+    public var label: String {
+        switch self {
+        case .drop: return "Card drop"
+        case .free: return "Free scan"
+        }
+    }
+
+    public var help: String {
+        switch self {
+        case .drop: return "The phone sits in the drop stand: cards are captured automatically as they land in the calibrated zone."
+        case .free: return "Hold the phone over a card and tap it on the screen: the card is found and read. No calibration needed."
+        }
+    }
+}
+
 public struct Settings: Codable, Equatable, Sendable {
+    public var scanMode: ScanMode = .drop
     /// Video height in landscape terms (1080 or 2160).
     public var resolution: Int = 2160
     public var sensitivity: Sensitivity = .medium
@@ -45,7 +66,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public init() {}
 
     enum CodingKeys: String, CodingKey {
-        case resolution, sensitivity, stableMs, reviewMs, showDebug, advanced, defaultStatus, defaultCondition, detectFoil, sound, volume
+        case scanMode, resolution, sensitivity, stableMs, reviewMs, showDebug, advanced, defaultStatus, defaultCondition, detectFoil, sound, volume
         case lens, lockFocus, haptics, inventorySort
     }
 
@@ -54,6 +75,7 @@ public struct Settings: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func v<T: Decodable>(_ k: CodingKeys, _ d: T) -> T { ((try? c.decodeIfPresent(T.self, forKey: k)) ?? nil) ?? d }
         let d = Settings()
+        scanMode = v(.scanMode, d.scanMode)
         resolution = v(.resolution, d.resolution) >= 2160 ? 2160 : 1080
         sensitivity = v(.sensitivity, d.sensitivity)
         stableMs = v(.stableMs, d.stableMs)

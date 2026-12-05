@@ -4,9 +4,8 @@
 import { DEFAULT_ZOOM, FrameGrabber, type Camera } from '../camera';
 import { isConvexQuad, rezoomPoints, type CardRect, type Point } from '../geometry';
 import { drawGray, normalizeForOcr, type Quality } from '../imageproc';
-import { detectCard, flipQuad } from '../cornerDetect';
-import { CardGeometry, prepareCollector, readCollectorPass } from '../recognize';
-import { knownSetCodes } from '../scryfall';
+import { findCardQuad, geometryForCorners, pickTitleSide } from '../cardFinder';
+import type { CardGeometry } from '../recognize';
 import { DEFAULT_COLLECTOR_ROI, DEFAULT_TITLE_ROI, type Calibration } from '../store';
 import { clear, h, toast } from './dom';
 import { fitCanvas, strokePoly, VideoMapper } from './overlay';
@@ -297,25 +296,7 @@ export class CalibrationView {
 
   private geometryFor(corners: Point[]): CardGeometry | null {
     if (corners.length !== 4 || !isConvexQuad(corners)) return null;
-    const vw = this.camera.width,
-      vh = this.camera.height;
-    try {
-      return new CardGeometry(
-        {
-          version: 1,
-          corners: corners.map((p) => ({ x: p.x / vw, y: p.y / vh })) as Calibration['corners'],
-          videoW: vw,
-          videoH: vh,
-          collectorRoi: this.collectorRoi,
-          titleRoi: this.titleRoi,
-          savedAt: '',
-        },
-        vw,
-        vh,
-      );
-    } catch {
-      return null;
-    }
+    return geometryForCorners(corners, this.camera.width, this.camera.height, this.collectorRoi, this.titleRoi);
   }
 
   /**
@@ -328,52 +309,19 @@ export class CalibrationView {
     this.autoBtn.disabled = true;
     this.autoBtn.textContent = 'Finding…';
     try {
-      const quad = this.findQuad();
+      const quad = findCardQuad(this.grabber.grab(this.camera.video));
       if (!quad) {
         toast('No card found — place one card in the zone, or tap the corners yourself.', 3500);
         return;
       }
       this.autoBtn.textContent = 'Checking…';
-      const [up, down] = await Promise.all([this.orientationScore(quad), this.orientationScore(flipQuad(quad))]);
-      this.corners = down > up ? flipQuad(quad) : quad;
-      toast(down === up ? 'Card found — check that the title is at the top (if not, Reset and tap the corners).' : 'Card found. Drag a corner to fine-tune.', 3000);
+      const side = await pickTitleSide(this.grabber, quad, this.camera.width, this.camera.height, this.collectorRoi, this.titleRoi);
+      this.corners = side.quad;
+      toast(!side.sure ? 'Card found — check that the title is at the top (if not, Reset and tap the corners).' : 'Card found. Drag a corner to fine-tune.', 3000);
     } finally {
       this.detecting = false;
       this.autoBtn.disabled = false;
       this.autoBtn.textContent = 'Auto';
-    }
-  }
-
-  /** Grabs a frame and finds the card outline in it (video px), or null. */
-  private findQuad(): Point[] | null {
-    const frame = this.grabber.grab(this.camera.video);
-    const vw = frame.width,
-      vh = frame.height;
-    const scale = Math.min(1, 480 / Math.max(vw, vh));
-    const small = document.createElement('canvas');
-    small.width = Math.round(vw * scale);
-    small.height = Math.round(vh * scale);
-    const sctx = small.getContext('2d', { willReadFrequently: true })!;
-    sctx.drawImage(frame, 0, 0, small.width, small.height);
-    const rgba = sctx.getImageData(0, 0, small.width, small.height).data;
-    const gray = new Uint8ClampedArray(small.width * small.height);
-    for (let i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
-    const found = detectCard({ w: small.width, h: small.height, data: gray });
-    return found ? found.quad.map((p) => ({ x: p.x / scale, y: p.y / scale })) : null;
-  }
-
-  /** How readable the collector line is with this orientation (set + number found ≫ confidence). */
-  private async orientationScore(corners: Point[]): Promise<number> {
-    const geom = this.geometryFor(corners);
-    if (!geom) return -1;
-    try {
-      const b = geom.roiBox(this.collectorRoi);
-      const imgs = prepareCollector(geom.warpForOcr(this.grabber.region(b.x, b.y, b.w, b.h), this.collectorRoi));
-      const r = await readCollectorPass('binary', imgs.binCanvas, imgs, await knownSetCodes());
-      const p = r.parsed;
-      return (p.setCandidates.length ? 2 : 0) + (p.numberCandidates.length ? 2 : 0) + (p.lang ? 1 : 0) + r.ocr.confidence / 200;
-    } catch {
-      return 0;
     }
   }
 

@@ -5,18 +5,13 @@ items once they ship (they then appear as features in the README).
 
 Last updated: 2026-12-05
 
-## Agreed: two scanning modes (later)
+## Scan modes (first step shipped in 0.13.0)
 
-- The app will have **two separate modes**: **Stand mode** (phone fixed on a drop stand) and **Handheld mode**.
-- The user picks the mode at startup and the app works accordingly. (Whether the choice is remembered and can
-  be changed later: ask the user during design.)
-- **Stand mode** = today's behaviour: phone fixed, one-time calibration (corners / Auto), fixed read
-  regions, automatic capture by motion detection, cards stacking.
-- **Handheld mode** — to think through during design:
-  - The phone is in the hand and the card is somewhere else every time → no calibration; the card is **found
-    automatically in every frame** (`src/cornerDetect.ts` can be the basis) and the read regions follow from its
-    corners per frame.
-  - Capture trigger: automatic once a card is found and the picture is sharp and steady, or a shutter button.
+- Decided by the user (2026-12-05): a **Settings → Scan mode** dropdown with **Card drop** (the drop-stand flow)
+  and **Free scan** (tap a card on screen → the card is found and read). Shipped in both apps in 0.13.0.
+- Possible later steps for Free scan (not agreed yet, ask before building):
+  - A live card outline while aiming (find the card in every frame, not only on a tap).
+  - Automatic capture once a card is found and the picture is sharp and steady (no tap).
   - Hand shake / blur: a sharpness threshold and "hold still" feedback; close focus.
   - A framing guide (card outline) and a torch suggestion.
   - The motion detector's "zone changed = new card" rule does not apply; instead "new card" = a different card
@@ -34,8 +29,8 @@ Last updated: 2026-12-05
   its test.
 - Next on iOS: the first TestFlight build (needs the secrets, see needed-from-user), then real-card tuning
   of the Vision path. The thresholds were tuned for Tesseract output and may need adjusting.
-- Handheld mode fits iOS well: Vision's rectangle detector (already used for Auto calibration) can track the
-  card in every frame.
+- Free scan on iOS uses Vision's rectangle detector (as Auto calibration does); it could also track the card in
+  every frame for a live outline (see Scan modes).
 
 ## Roadmap (spec §6) — order waits for the user's decision
 

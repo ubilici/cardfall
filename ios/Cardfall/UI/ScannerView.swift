@@ -16,7 +16,7 @@ struct ScannerView: View {
                 .ignoresSafeArea()
                 .overlay { ZoneOverlay(bridge: bridge).ignoresSafeArea().allowsHitTesting(false) }
                 .contentShape(Rectangle())
-                .onTapGesture { app.togglePause() }
+                .onTapGesture(coordinateSpace: .local) { loc in app.tapped(at: bridge.toFrame(loc)) }
             Color.white.opacity(flashOn ? 0.55 : 0).ignoresSafeArea().allowsHitTesting(false)
             if app.userPaused { pauseBadge }
 
@@ -144,10 +144,12 @@ private struct TopBarContent: View {
                         app.toggleTorch()
                     }
                 }
-                IconButton(systemName: "viewfinder", label: "Calibrate") { app.openCalibration() }
+                if !app.freeMode {
+                    IconButton(systemName: "viewfinder", label: "Calibrate") { app.openCalibration() }
+                }
                 IconButton(systemName: "gearshape.fill", label: "Settings") { app.sheet = .settings }
             }
-            if let q = app.quality, app.calibration != nil {
+            if let q = app.quality, app.calibration != nil, !app.freeMode {
                 if app.settings.advanced {
                     QualityChips(quality: q)
                 } else if q.overall == .bad {
@@ -226,6 +228,10 @@ struct ZoneOverlay: View {
 
     private var shapes: [(pts: [CGPoint], color: Color, dashed: Bool)] {
         _ = bridge.revision
+        if app.freeMode {
+            // The card the last tap found.
+            return app.foundQuad.map { [($0.map { bridge.toView($0) }, Theme.good, false)] } ?? []
+        }
         guard !app.calibrating, let g = app.geometry else { return [] }
         let W = Double(g.frameW), H = Double(g.frameH)
         let view = { (q: Quad) in q.map { bridge.toView(Point(x: $0.x / W, y: $0.y / H)) } }

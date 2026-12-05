@@ -5,7 +5,11 @@ import type { Condition, CopyStatus } from './inventory';
 
 export type Sensitivity = 'low' | 'medium' | 'high';
 
+/** Card drop: phone in the drop stand, cards captured as they land. Free scan: tap a card on screen to read it. */
+export type ScanMode = 'drop' | 'free';
+
 export interface Settings {
+  scanMode: ScanMode;
   deviceId?: string;
   /** Requested camera stream height (landscape terms). */
   resolution: 1080 | 1440 | 2160;
@@ -31,6 +35,7 @@ export interface Settings {
 const SETTINGS_KEY = 'cardfall.settings.v1';
 
 export const DEFAULT_SETTINGS: Settings = {
+  scanMode: 'drop',
   resolution: 1080,
   sensitivity: 'medium',
   stableMs: 300,

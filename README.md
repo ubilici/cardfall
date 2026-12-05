@@ -39,8 +39,8 @@ Card Kingdom prices — with a shutter, a price sound and a little flight into t
 The v1 feature set from the spec is implemented and has had a first round of feedback from a real device
 (iPhone on a drop stand). Still open: tuning on more real cards — read regions, the foil threshold, quality
 thresholds — which needs debug exports from real sessions (see
-[docs/needed-from-user.md](docs/needed-from-user.md)). Next up: two scanning modes, **stand** and
-**handheld**, chosen at startup, and the spec §6 roadmap (see [docs/plan.md](docs/plan.md)).
+[docs/needed-from-user.md](docs/needed-from-user.md)). Next up: the spec §6 roadmap (see
+[docs/plan.md](docs/plan.md)).
 
 **Native iOS app (in progress):** [`ios/`](ios/README.md) holds a native iPhone version with the same features.
 It uses Apple Vision for text recognition (the Live Text engine), a better camera pipeline (macro lens switching,
@@ -51,6 +51,14 @@ TestFlight. Backups move between the web app and the iOS app.
 
 ### 📷 Scanning
 
+- **Scan mode** (Settings → Scan mode):
+  - **Card drop** (default) is the phone fixed over a drop stand, one-time calibration and automatic capture
+    as each card lands. Everything below about calibration and motion detection is this mode.
+  - **Free scan** needs no stand and no calibration: hold the phone over a card and tap it on the screen. The
+    app finds the card outline in that frame and picks the title side by reading the collector line both ways
+    round. It then reads the card like a drop, with the same review, sounds and inventory. *Scan now* does the
+    same without a tap. On iOS the tap also focuses there, and the card under the finger wins over others in
+    view.
 - **Calibration** — press **Auto** (finds the card outline in the frame and picks the title side by reading
   the collector line both ways) or tap the card's four corners (TL → TR → BR → BL, title side = top).
   Fine-tune by dragging (half speed + magnifier); if the title side is wrong, **Reset** and tap the corners.

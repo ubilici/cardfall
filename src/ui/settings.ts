@@ -1,7 +1,7 @@
 import { Camera } from '../camera';
 import { playTier, unlockAudio, type PriceTier } from '../sound';
 import { CONDITIONS, STATUS_LABEL, STATUSES, type Condition, type CopyStatus } from '../inventory';
-import { saveSettings, type Sensitivity, type Settings } from '../store';
+import { saveSettings, type ScanMode, type Sensitivity, type Settings } from '../store';
 import { creditLine } from './credit';
 import { h } from './dom';
 
@@ -41,6 +41,30 @@ export class SettingsView {
       );
 
     this.body.replaceChildren(
+      h('h3', {}, 'Scan mode'),
+      h(
+        'label',
+        { class: 'field' },
+        'Mode',
+        select<ScanMode>(
+          s.scanMode,
+          [
+            ['drop', 'Card drop'],
+            ['free', 'Free scan'],
+          ],
+          (v) => {
+            update({ scanMode: v });
+            this.show();
+          },
+        ),
+      ),
+      h(
+        'p',
+        { class: 'muted small' },
+        s.scanMode === 'drop'
+          ? 'The phone sits in the drop stand: cards are captured automatically as they land in the calibrated zone.'
+          : 'Hold the phone over a card and tap it on the screen: the card is found and read. No calibration needed.',
+      ),
       h('h3', {}, 'Camera'),
       h(
         'label',

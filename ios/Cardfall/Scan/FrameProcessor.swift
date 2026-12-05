@@ -209,3 +209,17 @@ struct Luma {
     /// The whole plane (Auto calibration).
     var all: GrayRegion { region(PixelBox(x: 0, y: 0, w: width, h: height)) }
 }
+
+extension GrayRegion {
+    /// A box of this region (frame coordinates), clamped to it.
+    func crop(_ b: PixelBox) -> GrayRegion {
+        let x0 = max(offX, min(offX + w - 1, b.x)), y0 = max(offY, min(offY + h - 1, b.y))
+        let cw = max(1, min(offX + w - x0, b.w)), ch = max(1, min(offY + h - y0, b.h))
+        var out = [UInt8](repeating: 0, count: cw * ch)
+        for y in 0..<ch {
+            let src = (y0 - offY + y) * w + (x0 - offX)
+            out.replaceSubrange(y * cw..<(y + 1) * cw, with: data[src..<src + cw])
+        }
+        return GrayRegion(data: out, w: cw, h: ch, offX: x0, offY: y0)
+    }
+}

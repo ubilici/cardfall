@@ -82,6 +82,14 @@ secrets and two one-time steps in Apple's portals. Full steps: [ios/README.md](.
   **before** pressing Auto (card, background and lighting visible).
 - **Why:** the algorithm was tested on synthetic cards; real backgrounds, light and card types differ.
 
+## 3b. Free scan on real cards
+
+- [ ] **What:** Settings → Scan mode → **Free scan**, then hold the phone over cards (on a table, in the hand)
+  and tap them. Did it find the card and read it? How often did it say "No card found"?
+- **Format:** a short answer; for misses, a screenshot of the camera view (card, background, light) and
+  the debug export (Settings → Advanced → Scan log), which records these scans too.
+- **Why:** card finding was tested on synthetic pictures; busy backgrounds, sleeves and glare differ.
+
 ## 4. Observations and problems
 
 - [ ] **What:** anything you notice while testing: bugs, odd behaviour, slowness, confusing screens.
@@ -116,8 +124,6 @@ secrets and two one-time steps in Apple's portals. Full steps: [ios/README.md](.
   (Currently off, at your request.)
 - [ ] **Roadmap order** (spec §6): currency converter (TRY/EUR), price history and biggest movers,
   condition-based price multipliers, custom sounds, trade list. Which first? (Card Kingdom buylist is done.)
-- [ ] **Two scanning modes** (stand vs handheld, see [plan.md](plan.md)): when to start, and should the
-  choice be remembered or asked at every launch?
 - [ ] **`Claude-Session:` line in commit messages:** keep it? (Not a credential — only you can open it; asking
   because the repository is public.)
 - **Format:** a short answer is enough ("filters yes, currency converter first, keep the line").

@@ -4,6 +4,22 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.13.0] — 2026-12-05
+
+### Added
+- **Scan mode** setting (web and iOS) with two modes:
+  - **Card drop**: the drop-stand flow, unchanged. It is the default.
+  - **Free scan**: no stand and no calibration. Tap a card on the screen and the app finds its outline in
+    that frame. It picks the title side by reading the collector line both ways round, then reads the card
+    with the usual review, sounds and inventory. *Scan now* works without a tap. The calibrate button and the
+    zone overlay are hidden in this mode, and the found card is outlined briefly.
+  - On iOS the tap also focuses there, and the card under the finger wins over others in view.
+  - The choice is saved with the settings and travels in backups.
+
+### Changed
+- Web: card finding and the title-side check moved from the calibration screen into a shared module, used by
+  Auto calibration and Free scan.
+
 ## [0.12.0] — 2026-12-05
 
 ### Added

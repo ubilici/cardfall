@@ -8,7 +8,8 @@
 - **Agreed future work and design notes live in `docs/plan.md`** (e.g. the planned two modes: Stand vs Handheld
   scanning, chosen at startup). Read it before starting new work; add notes the user asks you to keep.
 - **Naming:** never use third-party hardware product names in the app, docs, code or commits. The ramp + phone
-  holder the app is built for is a **drop stand**; the planned modes are **Stand mode** and **Handheld mode**.
+  holder the app is built for is a **drop stand**. The two scan modes (Settings → Scan mode) are **Card drop**
+  (phone in the drop stand) and **Free scan** (tap a card on screen); the user chose these names.
 - The repository is **public**: never commit secrets, personal data (names, e-mails, locations) or
   environment paths. Scan the staged diff before every commit.
 - Workflow agreed with the user: commit finished work, push the working branch, then fast-forward `main`

@@ -8,6 +8,15 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Picker("Mode", selection: $app.settings.scanMode) {
+                        ForEach(ScanMode.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                } header: {
+                    Text("Scan mode")
+                } footer: {
+                    Text(app.settings.scanMode.help)
+                }
                 Section("New scans") {
                     Picker("Status of scanned copies", selection: $app.settings.defaultStatus) {
                         ForEach(CopyStatus.allCases, id: \.self) { Text($0.label).tag($0) }

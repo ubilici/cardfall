@@ -216,6 +216,19 @@ final class ImportTests: XCTestCase {
 }
 
 final class BackupTests: XCTestCase {
+    /// The scan mode decodes from the web app's settings; old settings without it stay in Card drop.
+    func testScanModeSetting() throws {
+        let free = try JSONDecoder().decode(Settings.self, from: Data(#"{"scanMode":"free","sound":false}"#.utf8))
+        XCTAssertEqual(free.scanMode, .free)
+        XCTAssertFalse(free.sound)
+        let old = try JSONDecoder().decode(Settings.self, from: Data(#"{"advanced":true}"#.utf8))
+        XCTAssertEqual(old.scanMode, .drop)
+        let odd = try JSONDecoder().decode(Settings.self, from: Data(#"{"scanMode":"sideways"}"#.utf8))
+        XCTAssertEqual(odd.scanMode, .drop)
+        let back = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(free))
+        XCTAssertEqual(back, free)
+    }
+
     /// A backup written by the web app restores here (inventory + shared settings; the web calibration is ignored).
     func testWebBackup() throws {
         let json = """
