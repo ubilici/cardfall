@@ -56,6 +56,13 @@ swift run -c release --package-path ios/CardfallCore cardfall-replay export.json
 No Mac needed: the **Vision replay** workflow runs both engines on every file in [`tuning/`](../tuning/README.md)
 and shows the comparison in the run summary. Real exports go there stripped (`scripts/strip-export.mjs`).
 
+## Screenshots (no Mac needed)
+
+Launched with `-demo`, the app needs no camera. It shows a still picture of a real card (from Scryfall) on a
+table and walks through its screens with real Scryfall cards (`Cardfall/App/Demo.swift`). The
+**iOS screenshots** workflow runs this on an iPhone simulator and saves each screen as a PNG
+(artifact `ios-screenshots`).
+
 ## CI and TestFlight (no Mac needed)
 
 The `iOS` workflow (`.github/workflows/ios.yml`) has three jobs:

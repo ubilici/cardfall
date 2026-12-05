@@ -29,6 +29,12 @@ Last updated: 2026-12-05
   its test.
 - Next on iOS: the first TestFlight build (needs the secrets, see needed-from-user), then real-card tuning
   of the Vision path. The thresholds were tuned for Tesseract output and may need adjusting.
+- **Vision vs Tesseract:** compare them with the Vision replay workflow on stripped exports in `tuning/`
+  (`cardfall-replay` + `scripts/replay-compare.mjs`). Real exports go there only with the user's OK (public
+  repository); until then only `tuning/synthetic.json` is there. Exports the user sends can also be compared
+  by pushing them to a work branch only, then removing them again.
+- **Screenshots:** the iOS screenshots workflow runs the app with `-demo` on a simulator. Artifacts can't be
+  downloaded from Claude's sessions; the JPEGs are also in the job log, between `=====BEGIN/END name.jpg=====`.
 - Free scan on iOS uses Vision's rectangle detector (as Auto calibration does); it could also track the card in
   every frame for a live outline (see Scan modes).
 

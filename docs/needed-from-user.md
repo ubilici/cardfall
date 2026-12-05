@@ -67,6 +67,10 @@ secrets and two one-time steps in Apple's portals. Full steps: [ios/README.md](.
   name/resolution and app settings. No location, names or account data. Anything else in the camera view
   (a hand, the table) can show up in the small photo.
 - If you try several resolutions (1080p / 4K), export **each separately**; the resolution is recorded inside.
+- **Can a stripped copy go into the public repository?** The comparison of Tesseract (web) and Apple Vision (iOS)
+  runs in GitHub Actions on files in `tuning/`. A stripped copy keeps only the small collector-line crops
+  (`0123 R` / `SET • EN`) and the card you confirmed; no photos, device info or anything else. Answer "yes,
+  keep them" (a growing regression set) or "no" (then only the numbers are reported).
 - **Received so far:** one export with 4 scans (iPhone, 1080p), 2026-12-02. It led to fixes for a too-tight read
   region and set-code / language-code parsing. Still needed: a larger set **with foils**.
 

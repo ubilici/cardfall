@@ -4,6 +4,25 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.14.0] — 2026-12-05
+
+### Added
+- **Tesseract vs Apple Vision comparison** on the same scans:
+  - `cardfall-replay` (macOS command-line tool in `ios/CardfallCore`) replays a debug export (web or iOS) the
+    way the iOS app reads it. It uses the same scoring and JSON report as the web replay.
+  - The **Vision replay** workflow runs both engines on every stripped export in `tuning/` and shows the
+    results side by side in the run summary (`scripts/replay-compare.mjs`).
+  - `scripts/strip-export.mjs` keeps only the collector crops and the final cards of an export.
+  - `tuning/synthetic.json` has 17 rendered collector lines (blur, noise, low contrast, glare, tilt). On this
+    set, Vision reads 16/16 and Tesseract 15/16 (it reads one set code wrong).
+- **iOS demo mode and screenshots:** with the `-demo` launch argument, the app shows a still picture of a real
+  card instead of the camera. It then walks through its screens with real Scryfall cards. The
+  **iOS screenshots** workflow runs this on an iPhone simulator and saves a screenshot of each screen.
+
+### Changed
+- iOS: Vision text recognition and the collector OCR passes moved into a `CardfallVision` library in the Swift
+  package, shared by the app and the replay tool.
+
 ## [0.13.1] — 2026-12-05
 
 ### Changed
