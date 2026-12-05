@@ -5,7 +5,8 @@ import type { Recognition } from '../recognize';
 import { finishFor } from '../recognize';
 import { cardBySetNumber, cardImage, pricesFor, type Finish, type ScryCard } from '../scryfall';
 import { cardSummary, type ScanEntry } from '../session';
-import { ckPrices } from '../prices';
+import { ckPrices, searchLink } from '../prices';
+import { priceLine } from './sites';
 import { playFail, playForCard } from '../sound';
 import { sparkleBurst } from './fx';
 import { h } from './dom';
@@ -22,7 +23,7 @@ export interface ReviewResult {
   fly?: { src: string; rect: DOMRect };
 }
 
-const fmt = (v: string | null, cur: '€' | '$') => (v ? (cur === '$' ? `$${v}` : `${v} €`) : '—');
+const num = (v: string | null) => (v == null || v === '' ? null : Number(v));
 
 export class ReviewView {
   readonly el: HTMLElement;
@@ -36,8 +37,8 @@ export class ReviewView {
   private editing = false;
   /** Open question: "Is this <name>?" (title reads another card) or "Foil?" (★ vs • unclear). */
   private asking: 'name' | 'foil' | null = null;
-  /** Card Kingdom prices by "id|finish" (undefined key = not loaded yet). */
-  private ckCache = new Map<string, { retail: number | null; buylist: number | null }>();
+  /** Card Kingdom prices + page by "id|finish" (undefined key = not loaded yet). */
+  private ckCache = new Map<string, { retail: number | null; buylist: number | null; link: string | null }>();
   private ckPending = new Set<string>();
   /** Pop-in animation only on the first render of a card, not on re-renders. */
   private pop = false;
@@ -247,10 +248,10 @@ export class ReviewView {
           prices
             ? h(
                 'div',
-                { class: 'prices' },
-                h('div', {}, h('span', { class: 'site' }, 'Cardmarket'), h('b', {}, fmt(prices.eur, '€'))),
-                h('div', {}, h('span', { class: 'site' }, 'TCGplayer'), h('b', {}, fmt(prices.usd, '$'))),
-                this.ckCell(c!),
+                { class: 'price-lines' },
+                priceLine('cardmarket', num(prices.eur), c!.purchase_uris?.cardmarket ?? searchLink('cardmarket', c!.name)),
+                priceLine('tcgplayer', num(prices.usd), c!.purchase_uris?.tcgplayer ?? searchLink('tcgplayer', c!.name)),
+                this.ckLine(c!),
               )
             : null,
           this.asking === 'name' && !this.editing ? this.nameQuestion() : null,
@@ -278,7 +279,7 @@ export class ReviewView {
   }
 
   /** Card Kingdom retail + buylist from the daily MTGJSON extract; loads lazily, re-renders when it arrives. */
-  private ck(card: ScryCard): { retail: number | null; buylist: number | null } | undefined {
+  private ck(card: ScryCard): { retail: number | null; buylist: number | null; link: string | null } | undefined {
     const k = `${card.id}|${this.finish}`;
     if (this.ckCache.has(k)) return this.ckCache.get(k);
     if (!this.ckPending.has(k)) {
@@ -293,16 +294,10 @@ export class ReviewView {
     return undefined;
   }
 
-  private ckCell(card: ScryCard) {
+  /** Card Kingdom row: retail price and the page of this printing + finish (its buylist shows in the inventory). */
+  private ckLine(card: ScryCard) {
     const v = this.ck(card);
-    const money = (n: number | null) => (n == null ? '—' : `$${n.toFixed(2)}`);
-    return h(
-      'div',
-      {},
-      h('span', { class: 'site' }, 'Card Kingdom'),
-      h('b', {}, v ? money(v.retail) : '…'),
-      v?.buylist != null ? h('span', { class: 'buy' }, `buys ${money(v.buylist)}`) : null,
-    );
+    return priceLine('cardkingdom', v ? v.retail : undefined, v ? (v.link ?? searchLink('cardkingdom', card.name)) : null);
   }
 
   private debugView() {

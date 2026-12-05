@@ -40,6 +40,14 @@ export interface ScryCard {
   card_faces?: { name: string; image_uris?: ImageUris; colors?: string[] }[];
   released_at: string;
   scryfall_uri: string;
+  /** Store pages of this printing (TCGplayer, Cardmarket, …). */
+  purchase_uris?: PurchaseUris;
+}
+
+export interface PurchaseUris {
+  tcgplayer?: string;
+  cardmarket?: string;
+  cardhoarder?: string;
 }
 
 let lastRequest = 0;

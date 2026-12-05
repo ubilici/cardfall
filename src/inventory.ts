@@ -51,7 +51,22 @@ export interface InventoryItem {
   pricesUpdatedAt?: string;
   /** Release date of the printing (Scryfall `released_at`, YYYY-MM-DD); filled on the next price refresh for older items. */
   releasedAt?: string;
+  /** TCGplayer NM price 7 days before the price date (from the daily MTGJSON extract), for the 7-day change. */
+  tcg7?: number | null;
+  /** Store pages of this printing (from Scryfall), for the Go buttons. */
+  links?: StoreLinks;
 }
+
+/** Store pages of a printing; Card Kingdom comes from the daily MTGJSON extract (finish specific). */
+export interface StoreLinks {
+  cardmarket?: string;
+  tcgplayer?: string;
+}
+
+export const storeLinks = (card: ScryCard): StoreLinks => ({
+  cardmarket: card.purchase_uris?.cardmarket,
+  tcgplayer: card.purchase_uris?.tcgplayer,
+});
 
 export const itemKey = (scryfallId: string, finish: Finish, condition: Condition) => `${scryfallId}|${finish}|${condition}`;
 
@@ -144,8 +159,10 @@ export function addCopy(card: ScryCard, o: AddOptions): { key: string; copyId: s
     ckBuylist: o.ckBuylist ?? null,
     pricesUpdatedAt: now,
     releasedAt: card.released_at,
+    links: storeLinks(card),
   };
   if (existing) {
+    item.links = storeLinks(card);
     item.prices = { ...item.prices, ...scryfallPrices(card, o.finish), cardkingdom: o.ckPrice ?? item.prices.cardkingdom };
     item.ckBuylist = o.ckBuylist ?? item.ckBuylist ?? null;
     item.pricesUpdatedAt = now;
@@ -191,6 +208,8 @@ export function addImported(
     prices: { ...base.prices, ...scryfallPrices(card, o.finish), cardkingdom: o.ckPrice ?? base.prices.cardkingdom },
     ckBuylist: o.ckBuylist ?? base.ckBuylist ?? null,
     pricesUpdatedAt: now,
+    releasedAt: base.releasedAt ?? card.released_at,
+    links: storeLinks(card),
   });
 }
 
@@ -249,11 +268,18 @@ export function deleteItem(key: string) {
   emit();
 }
 
+export interface PriceUpdate {
+  prices: Partial<SitePrices>;
+  ckBuylist?: number | null;
+  tcg7?: number | null;
+}
+
 /** Applies refreshed prices to every item of a printing. */
 export function updatePrices(
   scryfallId: string,
-  update: (finish: Finish) => { prices: Partial<SitePrices>; ckBuylist?: number | null },
+  update: (finish: Finish) => PriceUpdate,
   releasedAt?: string,
+  links?: StoreLinks,
 ) {
   const now = new Date().toISOString();
   for (const item of items.values()) {
@@ -263,10 +289,18 @@ export function updatePrices(
       ...item,
       prices: { ...item.prices, ...u.prices },
       ckBuylist: u.ckBuylist !== undefined ? u.ckBuylist : item.ckBuylist,
+      tcg7: u.tcg7 !== undefined ? u.tcg7 : item.tcg7,
       pricesUpdatedAt: now,
       releasedAt: releasedAt ?? item.releasedAt,
+      links: links ?? item.links,
     });
   }
+}
+
+/** Stores the store links of a printing (older items had none). */
+export function setStoreLinks(scryfallId: string, links: StoreLinks) {
+  for (const item of items.values()) if (item.scryfallId === scryfallId) save({ ...item, links });
+  emit();
 }
 
 // ---- sorting ---------------------------------------------------------------------------
@@ -455,4 +489,51 @@ export function formatMoney(v: number | null | undefined, currency: Currency): s
   if (v == null) return '—';
   const s = v.toFixed(2);
   return currency === 'USD' ? `$${s}` : `${s} €`;
+}
+
+// ---- 7-day change (TCGplayer) --------------------------------------------------------------
+
+export interface Mover {
+  item: InventoryItem;
+  price: number;
+  /** Change of one copy over 7 days (USD). */
+  change: number;
+  /** Change relative to the price 7 days ago (0.05 = +5 %). */
+  pct: number;
+}
+
+/** Items whose TCGplayer price changed over the last 7 days, biggest money change first (per copy). */
+export function movers(list: InventoryItem[], dir: 'up' | 'down', limit = 20): Mover[] {
+  const out: Mover[] = [];
+  for (const item of list) {
+    const now = item.prices.tcgplayer;
+    const then = item.tcg7;
+    if (now == null || then == null || !item.copies.length) continue;
+    const change = Math.round((now - then) * 100) / 100;
+    if (dir === 'up' ? change <= 0 : change >= 0) continue;
+    out.push({ item, price: now, change, pct: then > 0 ? change / then : 0 });
+  }
+  return out.sort((a, b) => (dir === 'up' ? b.change - a.change : a.change - b.change) || a.item.name.localeCompare(b.item.name)).slice(0, limit);
+}
+
+/**
+ * TCGplayer value of the copies that have a price now and 7 days ago, and its change. `copies` picks which
+ * copies count (e.g. one status). Null when no copy has both prices.
+ */
+export function valueChange(list: InventoryItem[], copies: (i: InventoryItem) => number = (i) => i.copies.length) {
+  let value = 0;
+  let before = 0;
+  let n = 0;
+  for (const item of list) {
+    const now = item.prices.tcgplayer;
+    const then = item.tcg7;
+    const q = copies(item);
+    if (now == null || then == null || !q) continue;
+    value += now * q;
+    before += then * q;
+    n += q;
+  }
+  if (!n) return null;
+  const change = Math.round((value - before) * 100) / 100;
+  return { value, change, pct: before > 0 ? change / before : 0 };
 }

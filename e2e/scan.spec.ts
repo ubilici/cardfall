@@ -44,7 +44,7 @@ test('reads set code + number, plays sounds, adds to inventory; undo removes it'
   await expect(review.locator('.card-name')).toHaveText('Llanowar Elves');
   await expect(review.locator('.card-meta')).toContainText('DOM #168');
   await expect(review.locator('.badge.foil')).toHaveCount(0);
-  await expect(review.locator('.prices')).toContainText('$0.25');
+  await expect(review.locator('.price-lines')).toContainText('$0.25');
   expect(calls).toContain('GET /cards/dom/168');
 
   // shutter (noise) + coin clink (< $1: three strikes of four partials)

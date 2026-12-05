@@ -21,6 +21,8 @@ import {
   STATUSES,
   totals,
   buylistTotals,
+  movers,
+  valueChange,
   updateCopy,
   type CopyStatus,
   type Currency,
@@ -30,12 +32,16 @@ import {
 } from '../inventory';
 import { backupBlob, lastBackupAt, parseBackup, persistState, requestPersistence, restoreBackup } from '../backup';
 import { rowsFromCsv, runImport, type ImportResult } from '../importer';
-import { ckMeta, refreshInventoryPrices } from '../prices';
+import { fillStoreLinks, historyWindow, priceHistory, priceMeta, priceRow, refreshInventoryPrices, rowPrices, searchLink, type PriceHistory } from '../prices';
 import type { Finish } from '../scryfall';
 import { download, h, toast } from './dom';
+import { priceChart } from './priceChart';
+import { priceLine, SITE_NAME } from './sites';
 
 const PAGE = 200;
-const SITE_NAME: Record<Site, string> = { cardmarket: 'Cardmarket', tcgplayer: 'TCGplayer', cardkingdom: 'Card Kingdom' };
+const RANGES = [7, 30, 90] as const;
+type Range = (typeof RANGES)[number];
+const HIST_KEY = 'cardfall.inventory.history';
 const FINISH_LABEL: Record<Finish, string> = { nonfoil: 'Non-foil', foil: 'Foil', etched: 'Etched' };
 
 type Tab = 'all' | CopyStatus;
@@ -63,8 +69,14 @@ export class InventoryView {
   private shown = PAGE;
   private openKey: string | null = null;
   private queued = false;
-  /** Shown when the Card Kingdom extract is missing or stale (the daily sync failed). */
+  /** Shown when the daily price extract is missing or stale (the daily sync failed). */
   private ckNote = '';
+  /** Price history of the open card (undefined = loading) and the chart's site + range. */
+  private hist: { key: string; data: PriceHistory | null | undefined } | null = null;
+  private histSite: Site = 'tcgplayer';
+  private histRange: Range = 30;
+  /** Card Kingdom page of the open card (from the daily extract). */
+  private ckLinks = new Map<string, string | null>();
 
   constructor(onClose: () => void) {
     const search = h('input', {
@@ -118,9 +130,9 @@ export class InventoryView {
   show() {
     this.el.hidden = false;
     this.render();
-    void ckMeta().then((m) => {
+    void priceMeta().then((m) => {
       const days = m ? Math.floor((Date.now() - Date.parse(m.date)) / 86400000) : Infinity;
-      const note = !m ? 'Card Kingdom prices are unavailable right now.' : days > 2 ? `Card Kingdom prices are from ${m.date} (${days} days old).` : '';
+      const note = !m ? 'Card Kingdom prices and price history are unavailable right now.' : days > 2 ? `Daily prices are from ${m.date} (${days} days old).` : '';
       if (note !== this.ckNote) {
         this.ckNote = note;
         this.render();
@@ -164,6 +176,7 @@ export class InventoryView {
     const pickBl = (b: typeof bl) => (this.tab === 'all' ? b.total : this.tab === 'sale' ? b.forSale : this.tab === 'keep' ? b.keep : b.inDeck);
     const cards = list.reduce((n, i) => n + this.qty(i), 0);
     const all = allItems();
+    const week = valueChange(list, (i) => this.qty(i));
 
     this.summary.replaceChildren(
       h('div', { class: 'inv-count' }, `${cards}`, h('span', {}, cards === 1 ? ' card' : ' cards')),
@@ -174,7 +187,18 @@ export class InventoryView {
         // What Card Kingdom would pay for these copies (its buylist), when known.
         ...(bl.priced ? [h('div', { class: 'buylist' }, h('b', {}, formatMoney(pickBl(bl), 'USD')), h('span', {}, 'CK buylist'))] : []),
       ),
-      ...(all.length ? [h('button', { class: 'top-link', onclick: () => this.openTop('tcgplayer') }, 'Top 10 ›')] : []),
+      // Collection value change over 7 days, on TCGplayer (copies priced then and now).
+      ...(week ? [h('div', { class: 'inv-week' }, change(week.change, week.pct, 'USD'), h('span', {}, ' TCGplayer · 7 days'))] : []),
+      ...(all.length
+        ? [
+            h(
+              'div',
+              { class: 'inv-links' },
+              h('button', { class: 'top-link', onclick: () => this.openTop('tcgplayer') }, 'Top 10 ›'),
+              all.some((i) => i.tcg7 != null) ? h('button', { class: 'top-link movers-link', onclick: () => this.openMovers('up') }, 'Movers ›') : null,
+            ),
+          ]
+        : []),
       ...(this.ckNote ? [h('div', { class: 'ck-note' }, this.ckNote)] : []),
       ...this.backupReminder(),
     );
@@ -322,6 +346,7 @@ export class InventoryView {
 
   private closeOverlay() {
     this.openKey = null;
+    this.hist = null;
     this.overlay.hidden = true;
     this.overlay.replaceChildren();
   }
@@ -364,6 +389,60 @@ export class InventoryView {
               ),
             )
           : h('p', { class: 'empty' }, `No ${SITE_NAME[site]} prices yet.`),
+      ),
+    );
+  }
+
+  /** Biggest TCGplayer price changes of the last 7 days, by money (per copy). */
+  private openMovers(dir: 'up' | 'down') {
+    const list = movers(allItems(), dir);
+    this.overlay.hidden = false;
+    this.overlay.replaceChildren(
+      h(
+        'div',
+        { class: 'sheet inv-menu movers' },
+        h(
+          'div',
+          { class: 'inv-head' },
+          h('div', { class: 'inv-title' }, 'Movers'),
+          h('span', { class: 'muted small' }, 'TCGplayer · 7 days'),
+          h('button', { class: 'icon plain', title: 'Close', onclick: () => this.closeOverlay() }, '✕'),
+        ),
+        h(
+          'div',
+          { class: 'segmented' },
+          h('button', { class: dir === 'up' ? 'on' : '', onclick: () => this.openMovers('up') }, 'Up'),
+          h('button', { class: dir === 'down' ? 'on' : '', onclick: () => this.openMovers('down') }, 'Down'),
+        ),
+        list.length
+          ? h(
+              'ol',
+              { class: 'top-list' },
+              ...list.map((m) =>
+                h(
+                  'li',
+                  {},
+                  h(
+                    'button',
+                    { class: 'inv-row', onclick: () => this.openCard(m.item.key) },
+                    h('img', { class: 'thumb', src: m.item.image ?? '', loading: 'lazy', alt: '' }),
+                    h(
+                      'div',
+                      { class: 'inv-main' },
+                      h('div', { class: 'inv-name' }, m.item.name),
+                      h(
+                        'div',
+                        { class: 'inv-sub' },
+                        `${m.item.set.toUpperCase()} #${m.item.number} · ${formatMoney(m.price, 'USD')}`,
+                        m.item.finish !== 'nonfoil' ? h('span', { class: 'foil-tag' }, FINISH_LABEL[m.item.finish]) : null,
+                      ),
+                    ),
+                    h('div', { class: 'inv-right mover-change' }, change(m.change, m.pct, 'USD', true)),
+                  ),
+                ),
+              ),
+            )
+          : h('p', { class: 'empty' }, dir === 'up' ? 'Nothing went up this week.' : 'Nothing went down this week.'),
       ),
     );
   }
@@ -420,6 +499,13 @@ export class InventoryView {
 
   private openCard(key: string) {
     this.openKey = key;
+    try {
+      const saved = JSON.parse(localStorage.getItem(HIST_KEY) ?? '{}') as { site?: Site; range?: Range };
+      if (saved.site && SITES.some((x) => x.id === saved.site)) this.histSite = saved.site;
+      if (saved.range && RANGES.includes(saved.range)) this.histRange = saved.range;
+    } catch {
+      /* defaults */
+    }
     this.overlay.hidden = false;
     this.renderCard();
   }
@@ -447,21 +533,14 @@ export class InventoryView {
             { class: 'inv-main' },
             h('div', { class: 'inv-name big' }, item.name),
             h('div', { class: 'inv-sub' }, `${item.setName} · #${item.number}`),
-            h(
-              'div',
-              { class: 'inv-card-prices' },
-              ...SITES.map((s) =>
-                h(
-                  'div',
-                  {},
-                  h('span', {}, SITE_NAME[s.id]),
-                  h('b', {}, formatMoney(item.prices[s.id], s.currency)),
-                  s.id === 'cardkingdom' && item.ckBuylist != null ? h('span', { class: 'buy' }, `buys ${formatMoney(item.ckBuylist, 'USD')}`) : null,
-                ),
-              ),
-            ),
           ),
           h('button', { class: 'icon plain', title: 'Close', onclick: () => this.closeOverlay() }, '✕'),
+        ),
+        h(
+          'div',
+          { class: 'price-lines' },
+          ...SITES.map((s) => priceLine(s.id, item.prices[s.id], this.link(item, s.id))),
+          item.ckBuylist != null ? h('div', { class: 'muted small buylist-line' }, `Card Kingdom buys at ${formatMoney(item.ckBuylist, 'USD')}`) : null,
         ),
         seg(finishes, item.finish, (f) => FINISH_LABEL[f], (f) => {
           this.openKey = setFinish(item.key, f);
@@ -522,7 +601,93 @@ export class InventoryView {
           ),
           h('button', { onclick: () => addCopyLike(item.key) }, '+ Add copy'),
         ),
+        this.historyView(item),
       ),
     );
   }
+
+  /** Store page of an item: exact when known (Scryfall links, the extract's Card Kingdom link), else a name search. */
+  private link(item: InventoryItem, site: Site): string | null {
+    if (site === 'cardkingdom') {
+      const k = `${item.scryfallId}|${item.finish}`;
+      if (!this.ckLinks.has(k)) {
+        this.ckLinks.set(k, null);
+        void priceRow(item.scryfallId).then((row) => {
+          const link = rowPrices(row, item.finish).ckLink;
+          this.ckLinks.set(k, link ?? searchLink('cardkingdom', item.name));
+          if (this.openKey === item.key) this.renderCard();
+        });
+      }
+      return this.ckLinks.get(k) ?? null;
+    }
+    if (!item.links) {
+      void fillStoreLinks(item).catch(() => undefined);
+      return searchLink(site, item.name);
+    }
+    return item.links[site] ?? searchLink(site, item.name);
+  }
+
+  /** Price history: site tabs, headline price + change over the range, chart, range tabs, low/high. */
+  private historyView(item: InventoryItem): HTMLElement {
+    const key = `${item.scryfallId}|${item.finish}`;
+    if (this.hist?.key !== key) {
+      this.hist = { key, data: undefined };
+      void priceHistory(item.scryfallId, item.finish).then((data) => {
+        if (this.hist?.key !== key) return;
+        this.hist.data = data;
+        if (data && !data.series[this.histSite]) this.histSite = SITES.find((x) => data.series[x.id])?.id ?? this.histSite;
+        this.renderCard();
+      });
+    }
+    const data = this.hist.data;
+    if (data === undefined) return h('div', { class: 'history muted small' }, 'Loading price history…');
+    if (!data) return h('div', { class: 'history muted small' }, 'No price history for this printing yet.');
+    const save = () => {
+      try {
+        localStorage.setItem(HIST_KEY, JSON.stringify({ site: this.histSite, range: this.histRange }));
+      } catch {
+        /* not remembered */
+      }
+      this.renderCard();
+    };
+    const site = SITES.find((x) => x.id === this.histSite)!;
+    const w = historyWindow(data, site.id, this.histRange);
+    return h(
+      'div',
+      { class: 'history' },
+      h(
+        'div',
+        { class: 'segmented sites' },
+        ...SITES.map((x) =>
+          h('button', { class: x.id === site.id ? 'on' : '', disabled: !data.series[x.id], onclick: () => ((this.histSite = x.id), save()) }, SITE_NAME[x.id]),
+        ),
+      ),
+      w
+        ? h(
+            'div',
+            { class: 'history-body' },
+            h('div', { class: 'hist-hero' }, h('b', {}, formatMoney(w.last, site.currency)), change(w.change, w.pct, site.currency)),
+            h('div', { class: 'muted small' }, `last ${this.histRange} days`),
+            priceChart(w.values, w.from, site.currency),
+            h('div', { class: 'muted small' }, `low ${formatMoney(w.low, site.currency)} · high ${formatMoney(w.high, site.currency)}`),
+          )
+        : h('p', { class: 'muted small' }, `No ${SITE_NAME[site.id]} prices in the last ${this.histRange} days.`),
+      h(
+        'div',
+        { class: 'segmented ranges' },
+        ...RANGES.map((r) => h('button', { class: r === this.histRange ? 'on' : '', onclick: () => ((this.histRange = r), save()) }, `${r} days`)),
+      ),
+    );
+  }
+}
+
+/** "▲ $1.20 (+4.6%)" in the good / bad colour; `stacked` puts the percentage on its own line. */
+function change(v: number, pct: number, currency: Currency, stacked = false) {
+  if (Math.abs(v) < 0.005) return h('span', { class: 'chg flat' }, 'no change');
+  const up = v > 0;
+  const money = formatMoney(Math.abs(v), currency);
+  const p = `${up ? '+' : '−'}${Math.abs(pct * 100).toFixed(1)}%`;
+  return stacked
+    ? h('span', { class: `chg ${up ? 'up' : 'down'}` }, `${up ? '▲' : '▼'} ${money}`, h('span', { class: 'pct' }, p))
+    : h('span', { class: `chg ${up ? 'up' : 'down'}` }, `${up ? '▲' : '▼'} ${money} (${p})`);
 }

@@ -726,25 +726,64 @@ select {
 .badge.choose {
   color: var(--ok);
 }
-.prices {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin: 12px 0;
-}
-.prices > div {
-  background: var(--panel);
-  border-radius: 10px;
-  padding: 8px;
+.price-lines {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
 }
-.prices .site {
+.price-line {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+.price-line b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+/* Store marks: short labels in colours close to each store's own. */
+.site-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 22px;
+  border-radius: 6px;
   font-size: 11px;
-  color: var(--muted);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #fff;
+  flex: none;
 }
-.prices b {
-  font-size: 18px;
+.site-mark.cardmarket {
+  background: #1b3a6b;
+}
+.site-mark.tcgplayer {
+  background: #0b2f57;
+  box-shadow: inset 0 0 0 1px #24507e;
+}
+.site-mark.cardkingdom {
+  background: #b3192b;
+}
+.go {
+  justify-self: end;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  border: 1px solid #2f5d70;
+  background: rgba(76, 201, 240, 0.1);
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.go.off {
+  color: var(--muted);
+  border-color: var(--line);
+  background: none;
+  opacity: 0.5;
 }
 .tap-hint {
   text-align: center;
@@ -1161,22 +1200,6 @@ button.wide {
   width: 72px;
   border-radius: 5px;
 }
-.inv-card-prices {
-  display: flex;
-  gap: 14px;
-  margin-top: 8px;
-}
-.inv-card-prices div {
-  display: flex;
-  flex-direction: column;
-}
-.inv-card-prices span {
-  font-size: 11px;
-  color: var(--muted);
-}
-.inv-card-prices b {
-  font-variant-numeric: tabular-nums;
-}
 .inv-card .segmented {
   margin-top: 0;
 }
@@ -1374,12 +1397,6 @@ button.wide {
 }
 .replay-row.bad {
   background: rgba(255, 93, 93, 0.08);
-}
-
-.prices .buy,
-.inv-card-prices .buy {
-  font-size: 11px;
-  color: var(--muted);
 }
 
 .inv-values .buylist b {
@@ -1615,4 +1632,116 @@ button.zoom-step {
   grid-template-columns: 1fr 1fr 1fr;
   gap: 8px;
   margin-top: 12px;
+}
+
+/* ---- price changes, history chart, movers ---- */
+.chg {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.chg.up {
+  color: var(--good);
+}
+.chg.down {
+  color: var(--bad);
+}
+.chg.flat {
+  color: var(--muted);
+  font-weight: 500;
+}
+.chg .pct {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: right;
+}
+.inv-week {
+  font-size: 13px;
+}
+.inv-week span {
+  color: var(--muted);
+}
+.inv-links {
+  display: flex;
+  gap: 16px;
+}
+.mover-change {
+  text-align: right;
+}
+.movers .inv-head span {
+  margin-left: auto;
+  margin-right: 8px;
+}
+.inv-card .price-lines {
+  margin: 0;
+}
+.buylist-line {
+  margin-top: -2px;
+}
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.history-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hist-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.hist-hero b {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.price-chart {
+  width: 100%;
+  height: auto;
+  margin: 6px 0 2px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.price-chart text {
+  fill: var(--muted);
+  font-size: 10px;
+  font-family: inherit;
+}
+.price-chart .grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.price-chart .line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.price-chart .area {
+  fill: var(--accent);
+  opacity: 0.1;
+}
+.price-chart .dot {
+  fill: var(--accent);
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+.price-chart .rule {
+  stroke: var(--muted);
+  stroke-dasharray: 3 3;
+}
+.price-chart .tip {
+  fill: var(--panel-2);
+  stroke: var(--line);
+}
+.price-chart .tip-price {
+  fill: var(--text);
+  font-weight: 700;
 }

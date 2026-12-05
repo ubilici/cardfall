@@ -151,3 +151,41 @@ export async function openWithoutCamera(page: Page) {
   await page.goto('/');
   await page.evaluate(() => (document.getElementById('start')!.hidden = true));
 }
+
+/**
+ * Mocks the daily price extract (prices/v2 + prices/hist, written by scripts/fetch-prices.mjs). `rows` maps a
+ * Scryfall id to its v2 row; `hist` maps it to day arrays in cents (encoded here like the real files).
+ */
+export async function mockPrices(
+  page: Page,
+  rows: Record<string, unknown>,
+  hist: Record<string, Partial<Record<'c' | 't' | 'k', ((number | null)[] | null)[]>>> = {},
+  date = new Date().toISOString().slice(0, 10),
+) {
+  const days = 90;
+  const from = new Date(Date.parse(date) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+  const deltas = (a: (number | null)[]) => {
+    let prev: number | null = null;
+    return a.map((v) => {
+      if (v == null) return null;
+      const d = prev == null ? v : v - prev;
+      prev = v;
+      return d;
+    });
+  };
+  await page.route('**/prices/v2/**', (r) => {
+    const name = new URL(r.request().url()).pathname.split('/').pop()!;
+    if (name === 'meta.json') return r.fulfill({ json: { date, count: Object.keys(rows).length, history: { from, days } } });
+    const prefix = name.replace('.json', '');
+    return r.fulfill({ json: Object.fromEntries(Object.entries(rows).filter(([id]) => id[0] === prefix)) });
+  });
+  await page.route('**/prices/hist/**', (r) => {
+    const prefix = new URL(r.request().url()).pathname.split('/').pop()!.replace('.json', '');
+    const cards = Object.fromEntries(
+      Object.entries(hist)
+        .filter(([id]) => id.slice(0, 2) === prefix)
+        .map(([id, row]) => [id, Object.fromEntries(Object.entries(row).map(([k, fins]) => [k, fins!.map((a) => (a ? deltas(a) : null))]))]),
+    );
+    return r.fulfill({ json: { from, days, cards } });
+  });
+}
