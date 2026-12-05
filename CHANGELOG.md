@@ -4,6 +4,13 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.14.1] — 2026-12-05
+
+### Fixed
+- iOS review window: set, number and rarity stay on one line; the FOIL and method badges move below them when
+  they don't fit beside. The Card Kingdom buylist price gets its own line under the retail price, so it is no
+  longer cut off or wrapped.
+
 ## [0.14.0] — 2026-12-05
 
 ### Added

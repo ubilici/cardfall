@@ -47,16 +47,15 @@ struct ReviewView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(c?.name ?? "Unknown card").font(.headline).lineLimit(2)
                     if let c {
-                        HStack(spacing: 6) {
-                            Text("\(c.set.uppercased()) #\(c.collectorNumber) · \(c.rarity)").font(.caption).foregroundStyle(Theme.muted)
-                            if review.finish != .nonfoil {
-                                Text(review.finish == .etched ? "ETCHED" : "FOIL").font(.caption2.bold())
-                                    .padding(.horizontal, 5).padding(.vertical, 2)
-                                    .foregroundStyle(.black).background(Theme.foil, in: Capsule())
+                        // Set, number and rarity on one line; the badges move below when they don't fit beside it.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 6) {
+                                meta(c)
+                                badges
                             }
-                            if let m = review.entry.method {
-                                Text(m.rawValue).font(.caption2).padding(.horizontal, 5).padding(.vertical, 2)
-                                    .background(Theme.panel2, in: Capsule())
+                            VStack(alignment: .leading, spacing: 4) {
+                                meta(c)
+                                HStack(spacing: 6) { badges }
                             }
                         }
                         prices(c)
@@ -101,6 +100,27 @@ struct ReviewView: View {
         }
     }
 
+    private func meta(_ c: ScryCard) -> some View {
+        Text("\(c.set.uppercased()) #\(c.collectorNumber) · \(c.rarity)")
+            .font(.caption).foregroundStyle(Theme.muted)
+            .lineLimit(1).fixedSize()
+    }
+
+    @ViewBuilder
+    private var badges: some View {
+        if review.finish != .nonfoil {
+            Text(review.finish == .etched ? "ETCHED" : "FOIL").font(.caption2.bold())
+                .padding(.horizontal, 5).padding(.vertical, 2)
+                .foregroundStyle(.black).background(Theme.foil, in: Capsule())
+                .fixedSize()
+        }
+        if let m = review.entry.method {
+            Text(m.rawValue).font(.caption2).padding(.horizontal, 5).padding(.vertical, 2)
+                .background(Theme.panel2, in: Capsule())
+                .fixedSize()
+        }
+    }
+
     private func prices(_ c: ScryCard) -> some View {
         let p = c.prices.forFinish(review.finish)
         return VStack(alignment: .leading, spacing: 3) {
@@ -109,7 +129,13 @@ struct ReviewView: View {
             HStack {
                 Text("Card Kingdom").font(.caption).foregroundStyle(Theme.muted).frame(width: 92, alignment: .leading)
                 Text(review.ck.map { formatMoney($0.retail, .USD) } ?? "…").font(.subheadline.bold().monospacedDigit())
-                if let b = review.ck?.buylist { Text("buys \(formatMoney(b, .USD))").font(.caption).foregroundStyle(Theme.good) }
+            }
+            // Buylist on its own line under the retail price, so it is never cut off.
+            if let b = review.ck?.buylist {
+                Text("buys \(formatMoney(b, .USD))")
+                    .font(.caption.monospacedDigit()).foregroundStyle(Theme.good)
+                    .lineLimit(1)
+                    .padding(.leading, 100)
             }
         }
         .padding(.top, 2)
