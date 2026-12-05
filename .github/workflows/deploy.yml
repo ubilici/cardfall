@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    # Daily: refresh Card Kingdom prices (MTGJSON publishes once a day).
+    # Daily: refresh prices and price history (MTGJSON publishes once a day).
     - cron: '37 9 * * *'
   workflow_dispatch:
 
@@ -41,12 +41,12 @@ jobs:
           name: e2e-results
           path: test-results/
           retention-days: 7
-      - name: Card Kingdom prices (MTGJSON)
-        # A failed price sync must not block a deploy: the app shows CK as unavailable.
+      - name: Prices and price history (MTGJSON)
+        # A failed price sync must not block a deploy: the apps fall back to Scryfall prices.
         continue-on-error: true
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-        run: node scripts/fetch-ck-prices.mjs dist/prices/ck
+        run: node scripts/fetch-prices.mjs dist/prices
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

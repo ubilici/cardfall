@@ -42,7 +42,7 @@ jobs:
           fetch-depth: 2
       - id: changed
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || git diff --name-only HEAD~1 HEAD | grep -q '^scripts/fetch-ck-prices.mjs$'; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || git diff --name-only HEAD~1 HEAD | grep -qE '^scripts/(fetch-prices.mjs|lib/mtgjson-prices.mjs)$'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-node@v7
@@ -53,7 +53,10 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=6144
         run: |
-          node scripts/fetch-ck-prices.mjs out/ck
-          cat out/ck/meta.json
-          ls -la out/ck
-          node -e "const s=require('./out/ck/0.json'); console.log(Object.entries(s).slice(0,3))"
+          node scripts/fetch-prices.mjs out
+          cat out/v2/meta.json; echo
+          du -sh out/v2 out/hist out/ck
+          ls -la out/v2 | head -20
+          node -e "const s=require('./out/v2/0.json'); console.log(JSON.stringify(Object.entries(s).slice(0,3)))"
+          node -e "const h=require('./out/hist/00.json'); const e=Object.entries(h.cards); console.log(h.from, h.days, e.length, JSON.stringify(e[0]).slice(0,600))"
+          gzip -c out/hist/00.json | wc -c
