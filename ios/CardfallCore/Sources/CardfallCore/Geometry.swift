@@ -206,3 +206,49 @@ public struct CardGeometry: Sendable {
         measureQuality(warpNative(region, r), pxPerMm: pxPerMm(r))
     }
 }
+
+// MARK: Picking the tapped card (Free scan)
+
+/// Area of a quad (shoelace), in its own units.
+public func quadArea(_ q: Quad) -> Double {
+    abs((0..<q.count).reduce(0.0) { $0 + q[$1].x * q[($1 + 1) % q.count].y - q[($1 + 1) % q.count].x * q[$1].y }) / 2
+}
+
+/// Is the point inside a convex quad (same side of every edge)?
+public func quadContains(_ q: Quad, _ p: Point) -> Bool {
+    var sign = 0.0
+    for i in 0..<q.count {
+        let a = q[i], b = q[(i + 1) % q.count]
+        let c = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
+        if c == 0 { continue }
+        if sign == 0 { sign = c } else if (c > 0) != (sign > 0) { return false }
+    }
+    return true
+}
+
+/// Distance from a point to a quad: 0 inside, else to the nearest edge.
+public func distanceToQuad(_ q: Quad, _ p: Point) -> Double {
+    if quadContains(q, p) { return 0 }
+    return (0..<q.count).map { i -> Double in
+        let a = q[i], b = q[(i + 1) % q.count]
+        let dx = b.x - a.x, dy = b.y - a.y
+        let len2 = dx * dx + dy * dy
+        let t = len2 == 0 ? 0 : max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
+        return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
+    }.min() ?? .infinity
+}
+
+/// Which detected card a tap means. The smallest card containing the tap (a box around several cards loses
+/// to the card itself); else the nearest card whose edge is within a fifth of its own short side (a tap just off
+/// the border); else none. Never a card elsewhere, so tapping one card of a row does not scan its neighbour.
+/// Without a tap, the biggest card.
+public func pickCard(_ quads: [Quad], near tap: Point?) -> Quad? {
+    guard let p = tap else { return quads.max { quadArea($0) < quadArea($1) } }
+    if let hit = quads.filter({ quadContains($0, p) }).min(by: { quadArea($0) < quadArea($1) }) { return hit }
+    let close = quads.compactMap { q -> (Quad, Double)? in
+        let short = min(dist(q[0], q[1]), dist(q[1], q[2]))
+        let d = distanceToQuad(q, p)
+        return d <= short * 0.2 ? (q, d) : nil
+    }
+    return close.min { $0.1 < $1.1 }?.0
+}

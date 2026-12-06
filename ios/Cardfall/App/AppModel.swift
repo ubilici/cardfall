@@ -338,7 +338,8 @@ final class AppModel: ObservableObject {
             }
         }
         guard let cap else {
-            showToast("No card found — hold the phone over one card (whole card in view) and tap it.")
+            showToast(tap == nil ? "No card found — hold the phone over one card (whole card in view) and tap it."
+                                 : "No card under your finger — tap inside the card (whole card in view).")
             sound.fail()
             return
         }

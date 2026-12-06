@@ -212,7 +212,7 @@ struct CreditFooter: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            MoxMark().frame(width: 116)
+            MoxMark().frame(width: 87)
             VStack(spacing: 4) {
                 HStack(spacing: 0) {
                     Text("Developed by ")

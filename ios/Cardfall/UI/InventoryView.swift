@@ -3,19 +3,19 @@ import Charts
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The inventory: search, status tabs, sort, per-site totals, Top 10, card sheet, CSV export/import and backups.
+/// The inventory: search, sort, per-site totals, Top 10, card sheet, CSV import/export and backups.
 struct InventoryView: View {
     @EnvironmentObject var app: AppModel
     @EnvironmentObject var store: InventoryStore
     @Environment(\.dismiss) private var dismiss
 
-    enum Tab: Hashable { case all, status(CopyStatus) }
-
     @State private var text = ""
-    @State private var tab: Tab = .all
     @State private var openItem: KeyBox?
     @State private var share: ShareItem?
-    @State private var importing: ImportKind?
+    /// What the file picker is open for. Kept apart from `showImporter`: the picker sets `isPresented` to
+    /// false before its completion runs, so the kind must survive that.
+    @State private var importKind: ImportKind = .csv
+    @State private var showImporter = false
     @State private var showTop = false
     @State private var showMovers = false
     @State private var ckNote = ""
@@ -36,16 +36,14 @@ struct InventoryView: View {
         let notFound: [ImportRow]
     }
 
-    private var status: CopyStatus? {
-        if case .status(let s) = tab { return s }
-        return nil
-    }
+    // The All / Keep / For sale tabs are off for now (they may come back): the list shows every copy.
+    private let status: CopyStatus? = nil
 
     private var list: [InventoryItem] {
         sortItems(store.items.filter { matches($0, InventoryFilter(text: text.isEmpty ? nil : text, status: status)) }, app.settings.inventorySort)
     }
 
-    private func qty(_ i: InventoryItem) -> Int { status.map { i.statusCount($0) } ?? i.copies.count }
+    private func qty(_ i: InventoryItem) -> Int { i.copies.count }
 
     var body: some View {
         NavigationStack {
@@ -54,7 +52,6 @@ struct InventoryView: View {
                 Section { summary(list) }
                     .listRowBackground(Theme.panel)
                 Section {
-                    tabs.listRowInsets(EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8))
                     if list.isEmpty {
                         Text(store.items.isEmpty ? "Scanned cards will appear here." : "No matches.").foregroundStyle(Theme.muted)
                     }
@@ -115,12 +112,10 @@ struct InventoryView: View {
                 }
             }
             .sheet(item: $importResult) { r in importResultView(r).preferredColorScheme(.dark) }
-            .fileImporter(isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } }),
-                          allowedContentTypes: importing == .backup ? [.json] : [.commaSeparatedText, .plainText]) { res in
-                let kind = importing
-                importing = nil
+            .fileImporter(isPresented: $showImporter,
+                          allowedContentTypes: importKind == .backup ? [.json] : [.commaSeparatedText, .plainText]) { res in
                 guard case .success(let url) = res else { return }
-                kind == .backup ? readBackup(url) : readCsv(url)
+                importKind == .backup ? readBackup(url) : readCsv(url)
             }
             .confirmationDialog(csvQuestion, isPresented: Binding(get: { pendingCsv != nil }, set: { if !$0 { pendingCsv = nil } }), titleVisibility: .visible) {
                 Button("Import") { if let p = pendingCsv { Task { await runImport(p.rows) } } }
@@ -205,16 +200,6 @@ struct InventoryView: View {
         }
     }
 
-    private var tabs: some View {
-        let items = store.items
-        let count = { (s: CopyStatus?) -> Int in items.reduce(0) { acc, i in acc + (s.map { i.statusCount($0) } ?? i.copies.count) } }
-        return Picker("Status", selection: $tab) {
-            Text("All \(count(nil))").tag(Tab.all)
-            ForEach(CopyStatus.allCases, id: \.self) { s in Text("\(s.label) \(count(s))").tag(Tab.status(s)) }
-        }
-        .pickerStyle(.segmented)
-    }
-
     private func row(_ i: InventoryItem) -> some View {
         // One headline price: TCGplayer, else Cardmarket. All three are in the card sheet.
         let price = i.prices.tcgplayer != nil ? formatMoney(i.prices.tcgplayer, .USD) : formatMoney(i.prices.cardmarket, .EUR)
@@ -255,26 +240,44 @@ struct InventoryView: View {
             .accessibilityLabel("Sort")
     }
 
+    /// One label style throughout: verb + object, "…" when a picker or sheet follows.
     private var moreMenu: some View {
         Menu {
-            Section("Export collection (CSV)") {
+            Section("Import") {
+                Button("Import CSV…", systemImage: "square.and.arrow.down") { openImporter(.csv) }
+            }
+            Section("Export") {
                 ForEach(CsvFormat.allCases, id: \.self) { f in
-                    Button(f.name) { shareText(collectionCsv(store.items, f), "cardfall-\(f.rawValue)-\(stamp).csv") }
+                    Button("Export \(f.name) CSV…", systemImage: "square.and.arrow.up") {
+                        shareText(collectionCsv(store.items, f), "cardfall-\(f.rawValue)-\(stamp).csv")
+                    }
                 }
-                Button("Import collection CSV…") { importing = .csv }
+                Button("Export for-sale CSV…", systemImage: "tag") { shareText(forSaleCsv(store.items), "cardfall-for-sale-\(stamp).csv") }
             }
-            Section("For sale") {
-                Button("Export for-sale list (CSV)") { shareText(forSaleCsv(store.items), "cardfall-for-sale-\(stamp).csv") }
+            Section("Prices · last: \(lastDay(lastPriceUpdate))") {
+                Button("Refresh prices", systemImage: "arrow.clockwise") { Task { await refresh(force: true) } }
             }
-            Section("Prices") {
-                Button("Refresh prices now") { Task { await refresh(force: true) } }
-            }
-            Section("Backup · last: \(Prefs.lastBackup.map { String(isoString($0).prefix(10)) } ?? "never")") {
-                Button("Back up…") { backup() }
-                Button("Restore…") { importing = .backup }
+            Section("Backup · last: \(lastDay(Prefs.lastBackup))") {
+                Button("Back up…", systemImage: "externaldrive") { backup() }
+                Button("Restore backup…", systemImage: "clock.arrow.circlepath") { openImporter(.backup) }
             }
         } label: { Image(systemName: "ellipsis.circle") }
             .accessibilityLabel("More")
+    }
+
+    private func openImporter(_ kind: ImportKind) {
+        importKind = kind
+        showImporter = true
+    }
+
+    /// The newest price update of any card in the inventory.
+    private var lastPriceUpdate: Date? {
+        store.items.compactMap { $0.pricesUpdatedAt.flatMap(parseIso) }.max()
+    }
+
+    /// "2026-12-06" or "never", as in the menu's section titles.
+    private func lastDay(_ d: Date?) -> String {
+        d.map { String(isoString($0).prefix(10)) } ?? "never"
     }
 
     private var stamp: String { String(isoNow().prefix(10)) }

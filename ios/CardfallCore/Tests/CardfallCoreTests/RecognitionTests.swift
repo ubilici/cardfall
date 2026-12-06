@@ -330,3 +330,47 @@ final class OcrAssemblyTests: XCTestCase {
         XCTAssertEqual(wordRanges("  DOM •  EN ").map(\.0), ["DOM", "•", "EN"])
     }
 }
+
+/// Free scan: which detected card a tap picks.
+final class PickCardTests: XCTestCase {
+    /// An upright card 63 × 88 at (x, y) (top left), in pixels.
+    private func card(_ x: Double, _ y: Double, w: Double = 63, h: Double = 88) -> Quad {
+        [Point(x: x, y: y), Point(x: x + w, y: y), Point(x: x + w, y: y + h), Point(x: x, y: y + h)]
+    }
+
+    func testTapPicksTheCardUnderTheFinger() {
+        let top = card(100, 0), middle = card(100, 100), bottom = card(100, 200)
+        XCTAssertEqual(pickCard([top, middle, bottom], near: Point(x: 130, y: 150)), middle)
+        XCTAssertEqual(pickCard([top, middle, bottom], near: Point(x: 130, y: 20)), top)
+        XCTAssertEqual(pickCard([top, middle, bottom], near: Point(x: 130, y: 280)), bottom)
+    }
+
+    func testCardWinsOverABoxAroundSeveralCards() {
+        let box = card(90, 0, w: 300, h: 300), one = card(100, 100)
+        XCTAssertEqual(pickCard([box, one], near: Point(x: 120, y: 120)), one)
+    }
+
+    func testTapJustOffTheBorderStillCounts() {
+        let a = card(100, 100), b = card(300, 100)
+        XCTAssertEqual(pickCard([a, b], near: Point(x: 170, y: 140)), a, "7 px right of card a (a fifth of 63 is 12.6)")
+    }
+
+    /// Before: a tap beside every card fell back to the biggest card elsewhere (often the neighbour above or below).
+    func testTapAwayFromEveryCardPicksNone() {
+        let big = card(100, 0, w: 90, h: 126), small = card(100, 300)
+        XCTAssertNil(pickCard([big, small], near: Point(x: 130, y: 200)))
+    }
+
+    func testWithoutATapTheBiggestCard() {
+        let big = card(100, 0, w: 90, h: 126), small = card(100, 300)
+        XCTAssertEqual(pickCard([small, big], near: nil), big)
+        XCTAssertNil(pickCard([], near: nil))
+    }
+
+    func testDistanceToQuad() {
+        let q = card(0, 0)
+        XCTAssertEqual(distanceToQuad(q, Point(x: 10, y: 10)), 0)
+        XCTAssertEqual(distanceToQuad(q, Point(x: 73, y: 10)), 10, accuracy: 1e-9)
+        XCTAssertEqual(distanceToQuad(q, Point(x: 66, y: 92)), 5, accuracy: 1e-9)
+    }
+}

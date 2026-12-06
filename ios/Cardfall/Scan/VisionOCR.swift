@@ -49,49 +49,45 @@ struct VisionCaptureReader: CaptureReader {
 /// "Auto" calibration: finds the card outline with Vision's rectangle detector, then picks the title side by
 /// reading the collector line both ways round.
 enum CardDetector {
-    /// The card outline in a frame (pixels), or nil. With `near` (normalised frame point, e.g. where the user
-    /// tapped), a card under that point wins over a bigger one elsewhere.
+    /// The card outline in a frame (pixels), or nil. With `near` (normalised frame point, where the user
+    /// tapped): the card under that point, never another one (`pickCard`). Without it: the biggest card.
     static func detect(_ pb: CVPixelBuffer, near: Point? = nil) -> Quad? {
         let W = Double(CVPixelBufferGetWidth(pb)), H = Double(CVPixelBufferGetHeight(pb))
+        let tap = near.map { Point(x: $0.x * W, y: $0.y * H) }
+        if let q = pickCard(rectangles(pb, W: W, H: H), near: tap) { return orderCardQuad(q) }
+        // Many cards in view: Vision keeps only its best few rectangles and may drop the tapped one. Look again
+        // in a window around the tap.
+        guard let n = near else { return nil }
+        let side = 0.6
+        let roi = CGRect(x: min(max(n.x - side / 2, 0), 1 - side), y: min(max((1 - n.y) - side / 2, 0), 1 - side),
+                         width: side, height: side)
+        return pickCard(rectangles(pb, W: W, H: H, roi: roi), near: tap).map(orderCardQuad)
+    }
+
+    /// Card-shaped rectangles (63 × 88 mm ≈ 0.716) in pixels. `roi`: Vision's normalised region (origin bottom left).
+    private static func rectangles(_ pb: CVPixelBuffer, W: Double, H: Double, roi: CGRect? = nil) -> [Quad] {
         let req = VNDetectRectanglesRequest()
         req.minimumAspectRatio = 0.4
         req.maximumAspectRatio = 1
-        req.minimumSize = 0.1
-        req.maximumObservations = 8
+        req.minimumSize = roi == nil ? 0.1 : 0.15
+        req.maximumObservations = 16
         req.quadratureTolerance = 30
         req.minimumConfidence = 0.3
+        if let roi { req.regionOfInterest = roi }
         try? VNImageRequestHandler(cvPixelBuffer: pb, orientation: .up, options: [:]).perform([req])
+        let r = roi ?? CGRect(x: 0, y: 0, width: 1, height: 1)
         let quads: [Quad] = (req.results ?? []).map { o in
-            [o.topLeft, o.topRight, o.bottomRight, o.bottomLeft].map { Point(x: Double($0.x) * W, y: (1 - Double($0.y)) * H) }
+            // Results are normalised to the region of interest.
+            [o.topLeft, o.topRight, o.bottomRight, o.bottomLeft].map {
+                Point(x: (r.minX + Double($0.x) * r.width) * W, y: (1 - (r.minY + Double($0.y) * r.height)) * H)
+            }
         }
-        // Card-shaped (63 × 88 mm ≈ 0.716) in pixels, biggest first.
         let d = { (a: Point, b: Point) in hypot(a.x - b.x, a.y - b.y) }
-        let cardLike = quads.filter { q in
+        return quads.filter { q in
             let s1 = (d(q[0], q[1]) + d(q[2], q[3])) / 2, s2 = (d(q[1], q[2]) + d(q[3], q[0])) / 2
             let ratio = min(s1, s2) / max(s1, s2)
             return ratio > 0.6 && ratio < 0.85
         }
-        func area(_ q: Quad) -> Double {
-            abs((0..<4).reduce(0.0) { $0 + q[$1].x * q[($1 + 1) % 4].y - q[($1 + 1) % 4].x * q[$1].y }) / 2
-        }
-        if let n = near {
-            let p = Point(x: n.x * W, y: n.y * H)
-            if let hit = cardLike.filter({ contains($0, p) }).min(by: { area($0) < area($1) }) { return orderCardQuad(hit) }
-        }
-        guard let best = cardLike.max(by: { area($0) < area($1) }) else { return nil }
-        return orderCardQuad(best)
-    }
-
-    /// Point inside a convex quad (same side of every edge).
-    static func contains(_ q: Quad, _ p: Point) -> Bool {
-        var sign = 0.0
-        for i in 0..<4 {
-            let a = q[i], b = q[(i + 1) % 4]
-            let c = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
-            if c == 0 { continue }
-            if sign == 0 { sign = c } else if (c > 0) != (sign > 0) { return false }
-        }
-        return true
     }
 
     /// Of a quad and its 180° turn, the one whose collector line reads better.

@@ -272,4 +272,30 @@ final class BackupTests: XCTestCase {
         XCTAssertThrowsError(try parseBackup(Data("{\"app\":\"other\"}".utf8)))
         XCTAssertThrowsError(try parseBackup(Data("{\"app\":\"cardfall\",\"kind\":\"backup\",\"version\":2,\"inventory\":[]}".utf8)))
     }
+
+    /// The whole restore path as the app runs it: back up, write the file, read it back, then replace or merge.
+    func testRestoreReplaceAndMerge() throws {
+        let elves = makeItem(key: "elves", copies: makeCopies(.keep, .sale))
+        let bolt = makeItem(key: "bolt", name: "Lightning Bolt", copies: makeCopies(.keep))
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("cardfall-backup-test.json")
+        try encodeBackup(BackupFile(inventory: [elves, bolt], settings: Settings(), calibration: nil)).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let b = try parseBackup(Data(contentsOf: url))
+
+        // Replace: the inventory becomes the backup.
+        var inv = Inventory([makeItem(key: "other", name: "Ragavan", copies: makeCopies(.sale))])
+        inv.importItems(b.inventory, replace: true)
+        XCTAssertEqual(Set(inv.items.map(\.key)), ["elves", "bolt"])
+        XCTAssertEqual(inv.copyCount, 3)
+
+        // Merge: the backup's copies join what is there.
+        var merged = Inventory([makeItem(key: "elves", copies: [Copy(id: "mine", status: .deck, addedAt: "x")]),
+                                 makeItem(key: "other", name: "Ragavan", copies: makeCopies(.sale))])
+        merged.importItems(b.inventory, replace: false)
+        XCTAssertEqual(Set(merged.items.map(\.key)), ["elves", "bolt", "other"])
+        XCTAssertEqual(merged.copyCount, 5)
+
+        // A backup is not a CSV and a CSV is not a backup (the picker must hand each file to the right reader).
+        XCTAssertThrowsError(try parseBackup(Data("Count,Name\n1,Llanowar Elves\n".utf8)))
+    }
 }
