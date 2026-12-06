@@ -298,4 +298,20 @@ final class BackupTests: XCTestCase {
         // A backup is not a CSV and a CSV is not a backup (the picker must hand each file to the right reader).
         XCTAssertThrowsError(try parseBackup(Data("Count,Name\n1,Llanowar Elves\n".utf8)))
     }
+
+    /// Restore / import errors say why, and spot a file picked from the wrong menu entry.
+    func testReadableErrorsAndFileKinds() throws {
+        let bad = #"{"app":"cardfall","kind":"backup","version":1,"inventory":[{"key":"k"}]}"#
+        XCTAssertThrowsError(try parseBackup(Data(bad.utf8))) { e in
+            XCTAssertTrue((e as? BackupError)?.message.contains("(at inventory[0].") == true, "\(e)")
+        }
+        XCTAssertThrowsError(try parseBackup(Data("not json".utf8))) { e in
+            XCTAssertEqual((e as? BackupError)?.message, "Not a Cardfall backup file.")
+        }
+        let backup = try encodeBackup(BackupFile(inventory: [], settings: nil, calibration: nil))
+        XCTAssertEqual(pickedFileKind(backup), .backup)
+        XCTAssertEqual(pickedFileKind(Data("\u{FEFF}Count,Name,Edition\r\n1,Llanowar Elves,dom\r\n".utf8)), .csv)
+        XCTAssertEqual(pickedFileKind(Data(#"{"hello":1}"#.utf8)), .json)
+        XCTAssertEqual(pickedFileKind(Data("just some words".utf8)), .other)
+    }
 }

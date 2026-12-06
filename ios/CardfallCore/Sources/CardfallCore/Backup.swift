@@ -60,9 +60,40 @@ public func parseBackup(_ data: Data) throws -> BackupFile {
     guard h.version == 1 else { throw BackupError(message: "Unsupported backup version \(h.version.map(String.init) ?? "?").") }
     do {
         return try JSONDecoder().decode(BackupFile.self, from: data)
+    } catch let e as DecodingError {
+        throw BackupError(message: "Backup contains invalid entries\(decodingLocation(e)).")
     } catch {
         throw BackupError(message: "Backup contains invalid entries.")
     }
+}
+
+/// " (at inventory[3].copies[0].status)" for a decoding error, or "" when it has no path.
+func decodingLocation(_ e: DecodingError) -> String {
+    let path: [CodingKey]
+    switch e {
+    case .typeMismatch(_, let c), .valueNotFound(_, let c), .dataCorrupted(let c): path = c.codingPath
+    case .keyNotFound(let k, let c): path = c.codingPath + [k]
+    @unknown default: path = []
+    }
+    let text = path.map { $0.intValue.map { "[\($0)]" } ?? ".\($0.stringValue)" }.joined()
+    let trimmed = text.hasPrefix(".") ? String(text.dropFirst()) : text
+    return trimmed.isEmpty ? "" : " (at \(trimmed))"
+}
+
+/// What kind of file the user picked, to point them at the right menu entry when it is the wrong one.
+public enum PickedFileKind: Equatable, Sendable {
+    case backup, json, csv, other
+}
+
+public func pickedFileKind(_ data: Data) -> PickedFileKind {
+    let head = String(decoding: data.prefix(4096), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
+    if head.hasPrefix("{") || head.hasPrefix("[") {
+        struct Header: Decodable { let app: String?; let kind: String? }
+        if let h = try? JSONDecoder().decode(Header.self, from: data), h.app == "cardfall", h.kind == "backup" { return .backup }
+        return .json
+    }
+    let firstLine = head.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+    return firstLine.contains(",") || firstLine.contains(";") || firstLine.contains("\t") ? .csv : .other
 }
 
 /// Settings after a restore: taken over from the backup, except the device-specific camera choices.

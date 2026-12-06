@@ -23,6 +23,16 @@ struct InventoryView: View {
     @State private var pendingRestore: BackupFile?
     @State private var importResult: ImportResult?
     @State private var busy: String?
+    /// A failed import or restore: an alert that says why.
+    @State private var failure: Failure?
+    /// A finished import or restore: a short check mark over the list.
+    @State private var success: String?
+
+    struct Failure: Identifiable {
+        let id = UUID()
+        let title: String
+        let message: String
+    }
 
     enum ImportKind: Identifiable {
         case csv, backup
@@ -80,6 +90,22 @@ struct InventoryView: View {
                 }
             }
             .refreshable { await refresh(force: true) }
+            .overlay {
+                if let success {
+                    SuccessHUD(text: success)
+                        .id(success)
+                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                        .task {
+                            try? await Task.sleep(nanoseconds: 1_800_000_000)
+                            withAnimation(.easeOut(duration: 0.25)) { self.success = nil }
+                        }
+                }
+            }
+            .alert(failure?.title ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }), presenting: failure) { _ in
+                Button("OK", role: .cancel) {}
+            } message: { f in
+                Text(f.message)
+            }
             .overlay(alignment: .bottom) {
                 if let busy {
                     HStack(spacing: 8) { ProgressView(); Text(busy).font(.subheadline) }
@@ -114,8 +140,10 @@ struct InventoryView: View {
             .sheet(item: $importResult) { r in importResultView(r).preferredColorScheme(.dark) }
             .fileImporter(isPresented: $showImporter,
                           allowedContentTypes: importKind == .backup ? [.json] : [.commaSeparatedText, .plainText]) { res in
-                guard case .success(let url) = res else { return }
-                importKind == .backup ? readBackup(url) : readCsv(url)
+                switch res {
+                case .success(let url): importKind == .backup ? readBackup(url) : readCsv(url)
+                case .failure(let e): fail(importKind == .backup ? "Restore failed" : "Import failed", "The file could not be opened: \(e.localizedDescription)")
+                }
             }
             .confirmationDialog(csvQuestion, isPresented: Binding(get: { pendingCsv != nil }, set: { if !$0 { pendingCsv = nil } }), titleVisibility: .visible) {
                 Button("Import") { if let p = pendingCsv { Task { await runImport(p.rows) } } }
@@ -124,8 +152,8 @@ struct InventoryView: View {
             .confirmationDialog(restoreQuestion, isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }),
                                 titleVisibility: .visible) {
                 if let b = pendingRestore {
-                    Button("Replace the current inventory", role: .destructive) { app.restore(b, replace: true) }
-                    Button("Merge into it") { app.restore(b, replace: false) }
+                    Button("Replace the current inventory", role: .destructive) { restore(b, replace: true) }
+                    Button("Merge into it") { restore(b, replace: false) }
                 }
                 Button("Cancel", role: .cancel) {}
             }
@@ -306,14 +334,34 @@ struct InventoryView: View {
         return try Data(contentsOf: url)
     }
 
+    private func fail(_ title: String, _ message: String) {
+        UINotificationFeedbackGenerator().notificationOccurred(.error)
+        failure = Failure(title: title, message: message)
+    }
+
+    private func succeed(_ text: String) {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        withAnimation(.spring(duration: 0.35)) { success = text }
+    }
+
+    private static let csvHelp = "Cardfall reads collection CSV exports from Moxfield, Archidekt, ManaBox and Cardfall: one row per card, with a Name or Scryfall ID column."
+
     private func readCsv(_ url: URL) {
+        let data: Data
+        do { data = try readFile(url) } catch {
+            return fail("Import failed", "\(url.lastPathComponent) could not be read: \(error.localizedDescription)")
+        }
+        switch pickedFileKind(data) {
+        case .backup: return fail("Import failed", "\(url.lastPathComponent) is a Cardfall backup, not a CSV export. Use Restore backup… to bring it back.")
+        case .json: return fail("Import failed", "\(url.lastPathComponent) is a JSON file, not a CSV export. \(Self.csvHelp)")
+        default: break
+        }
         do {
-            let text = String(decoding: try readFile(url), as: UTF8.self)
-            let (rows, skipped) = try rowsFromCsv(text)
+            let (rows, skipped) = try rowsFromCsv(String(decoding: data, as: UTF8.self))
             guard !rows.isEmpty else { throw CsvImportError(message: "No card rows found.") }
             pendingCsv = (rows, skipped, url.lastPathComponent)
         } catch {
-            app.showToast("Import failed: \(error.localizedDescription)")
+            fail("Import failed", "\(error.localizedDescription) \(Self.csvHelp)")
         }
     }
 
@@ -333,9 +381,16 @@ struct InventoryView: View {
             store.update { inv in
                 for r in res.resolved { inv.addImported(r.card, finish: r.finish, condition: r.condition, qty: r.qty, forSale: r.forSale, daily: r.daily) }
             }
-            importResult = ImportResult(added: res.copies, entries: res.resolved.count, notFound: res.notFound)
+            if res.copies == 0 {
+                fail("Nothing imported", "None of the \(rows.count) rows matched a card on Scryfall. Check the set codes and collector numbers, or export the file again. \(Self.csvHelp)")
+            } else if res.notFound.isEmpty {
+                succeed("Imported \(res.copies) card\(res.copies == 1 ? "" : "s")")
+            } else {
+                // Some rows were not found: the sheet lists them.
+                importResult = ImportResult(added: res.copies, entries: res.resolved.count, notFound: res.notFound)
+            }
         } catch {
-            app.showToast("Import failed: \(error.localizedDescription)")
+            fail("Import failed", "The cards could not be looked up on Scryfall: \(error.localizedDescription) Check the connection and try again.")
         }
     }
 
@@ -343,8 +398,13 @@ struct InventoryView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Imported \(r.added) card\(r.added == 1 ? "" : "s")").font(.title3.bold())
-                    Text("\(r.entries) entries added or merged.").foregroundStyle(Theme.muted)
+                    HStack(spacing: 12) {
+                        Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundStyle(Theme.ok)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Imported \(r.added) card\(r.added == 1 ? "" : "s")").font(.title3.bold())
+                            Text("\(r.entries) entries added or merged; \(r.notFound.count) rows were skipped.").foregroundStyle(Theme.muted)
+                        }
+                    }
                 }
                 if !r.notFound.isEmpty {
                     Section("\(r.notFound.count) rows not found on Scryfall:") {
@@ -361,16 +421,29 @@ struct InventoryView: View {
     }
 
     private func readBackup(_ url: URL) {
+        let data: Data
+        do { data = try readFile(url) } catch {
+            return fail("Restore failed", "\(url.lastPathComponent) could not be read: \(error.localizedDescription)")
+        }
+        if pickedFileKind(data) == .csv {
+            return fail("Restore failed", "\(url.lastPathComponent) is a CSV file, not a Cardfall backup. Use Import CSV… for collection exports.")
+        }
         do {
-            let b = try parseBackup(readFile(url))
+            let b = try parseBackup(data)
             if store.items.isEmpty {
-                app.restore(b, replace: true)
+                restore(b, replace: true)
             } else {
                 pendingRestore = b
             }
         } catch {
-            app.showToast("Restore failed: \(error.localizedDescription)")
+            fail("Restore failed", "\(url.lastPathComponent): \(error.localizedDescription) Backups are made with Back up… (cardfall-backup-<date>.json).")
         }
+    }
+
+    private func restore(_ b: BackupFile, replace: Bool) {
+        let n = app.restore(b, replace: replace)
+        let inBackup = b.inventory.reduce(0) { $0 + $1.copies.count }
+        succeed(inBackup == 0 ? "Settings restored\n(no cards in this backup)" : "Backup restored\n\(n) card\(n == 1 ? "" : "s") in the inventory")
     }
 
     private var restoreQuestion: String {

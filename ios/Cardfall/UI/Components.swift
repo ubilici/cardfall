@@ -353,3 +353,32 @@ struct ChangeLabel: View {
         }
     }
 }
+
+/// A short "done" check mark over a screen (import finished, backup restored).
+struct SuccessHUD: View {
+    let text: String
+    @State private var shown = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 46, weight: .semibold))
+                .foregroundStyle(Theme.good)
+                .symbolEffect(.bounce, value: shown)
+            Text(text)
+                .font(.subheadline.weight(.semibold))
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, 26)
+        .padding(.vertical, 20)
+        .frame(minWidth: 170)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
+        .background(Theme.panel2.opacity(0.6), in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.08)))
+        .shadow(color: .black.opacity(0.4), radius: 18, y: 6)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+        .onAppear { shown = true }
+    }
+}
+

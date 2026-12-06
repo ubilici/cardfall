@@ -610,7 +610,9 @@ final class AppModel: ObservableObject {
         return Files.temp("cardfall-backup-\(String(isoNow().prefix(10))).json", data)
     }
 
-    func restore(_ b: BackupFile, replace: Bool) {
+    /// Restores a backup; returns the number of cards in the inventory afterwards (the caller shows the result).
+    @discardableResult
+    func restore(_ b: BackupFile, replace: Bool) -> Int {
         inventory.update { $0.importItems(b.inventory, replace: replace) }
         settings = restoredSettings(current: settings, backup: b.settings)
         if calibration == nil, let cal = b.calibration {
@@ -618,7 +620,7 @@ final class AppModel: ObservableObject {
             Prefs.save(cal)
             rebuildGeometry()
         }
-        showToast("Restored \(inventory.inventory.copyCount) cards")
+        return inventory.inventory.copyCount
     }
 }
 
