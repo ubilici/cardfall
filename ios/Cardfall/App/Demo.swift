@@ -128,9 +128,15 @@ enum Demo {
         app.sheet = .settings
         try await pause(1.5)
         await snap("settings")
+        app.demoRoute = .settings("sound")
+        try await pause(1.5)
+        await snap("settings-sound")
         app.settings.advanced = true
         try await pause(0.5)
-        app.demoRoute = .settingsFooter
+        app.demoRoute = .settings("prices")
+        try await pause(3)
+        await snap("settings-prices")
+        app.demoRoute = .settings("footer")
         try await pause(2)
         await snap("settings-advanced")
         app.demoRoute = nil

@@ -62,7 +62,7 @@ struct SettingsView: View {
                         }
                         Slider(value: $app.settings.volume, in: 0...1, step: 0.05)
                     }
-                    SoundPreviews()
+                    SoundPreviews().id("sound")
                     Toggle("Haptics", isOn: $app.settings.haptics)
                 } header: {
                     SectionTitle("Sound & haptics", "speaker.wave.2")
@@ -92,7 +92,7 @@ struct SettingsView: View {
                     .id("footer")
             }
             .onChange(of: app.demoRoute) { _, r in
-                if r == .settingsFooter { withAnimation { proxy.scrollTo("footer", anchor: .bottom) } }
+                if case .settings(let id) = r { withAnimation { proxy.scrollTo(id, anchor: id == "footer" ? .bottom : .center) } }
             }
             }
             .scrollContentBackground(.hidden)
@@ -113,7 +113,7 @@ struct SettingsView: View {
         } header: {
             SectionTitle("Scan log", "list.bullet.rectangle")
         }
-        PriceDataSection()
+        PriceDataSection().id("prices")
         Section {
             LabeledContent("Stream", value: "\(app.frameSize.w)×\(app.frameSize.h)")
             Picker("Resolution", selection: $app.settings.resolution) {

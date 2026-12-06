@@ -619,7 +619,7 @@ final class AppModel: ObservableObject {
 
 /// Screens the demo opens: a card sheet, its price history (scrolled to), Movers, or none; the end of Settings.
 enum DemoRoute: Equatable {
-    case item(String), itemHistory, movers, close, settingsFooter
+    case item(String), itemHistory, movers, close, settings(String)
 }
 
 extension AppModel {
