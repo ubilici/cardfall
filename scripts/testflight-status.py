@@ -43,9 +43,9 @@ def main():
     bundle = os.environ.get("BUNDLE_ID") or "app.cardfall.scanner"
     apps = get(f"/v1/apps?filter[bundleId]={bundle}")["data"]
     if not apps:
-        sys.exit(f"No app record for {bundle}")
+        sys.exit("No app record for the configured bundle id")
     app_id = apps[0]["id"]
-    print(f"App record found for {bundle}")
+    print("App record found")
 
     print("\n== Latest builds ==")
     builds = get(
