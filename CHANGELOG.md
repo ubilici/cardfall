@@ -4,6 +4,14 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.18.0] — 2026-12-06
+
+### Changed
+- iOS calibration: instead of "Tap the card's top-right corner", a small Magic card drawing (title bar = top,
+  art, text box, collector line) shows which corner to tap: placed corners and the path between them in green,
+  the next corner pulsing yellow with a dashed line to it, the rest grey; the outline closes when all four are
+  placed. The panel keeps only the step ("2/4"); VoiceOver still reads the full instruction.
+
 ## [0.17.1] — 2026-12-06
 
 ### Fixed

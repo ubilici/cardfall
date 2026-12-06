@@ -61,6 +61,7 @@ TestFlight. Backups move between the web app and the iOS app.
     neighbour).
 - **Calibration** — press **Auto** (finds the card outline in the frame and picks the title side by reading
   the collector line both ways) or tap the card's four corners (TL → TR → BR → BL, title side = top).
+  On iOS a small card drawing at the top shows which corner to tap next (placed ones green, the next one pulsing).
   Fine-tune by dragging (half speed + magnifier); if the title side is wrong, **Reset** and tap the corners.
   The read regions (collector line, title) follow from the corners via a perspective transform and can be
   adjusted under *Details → Adjust read regions* (Details appears with **Advanced** on). Saved in
