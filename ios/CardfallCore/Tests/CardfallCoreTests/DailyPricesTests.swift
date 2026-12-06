@@ -88,4 +88,15 @@ final class NewCopyPricesTests: XCTestCase {
                        ItemPrices(prices: SitePrices(cardmarket: 0.15, tcgplayer: 0.25, cardkingdom: 0.35), ckBuylist: 0.05, tcg7: nil))
         XCTAssertEqual(newItemPrices(card, .foil, nil), ItemPrices(prices: SitePrices(cardmarket: 0.9, tcgplayer: 1, cardkingdom: nil)))
     }
+
+    func testCleanCardmarketLink() {
+        XCTAssertEqual(cleanCardmarketLink("https://www.cardmarket.com/en/Magic/Products?idProduct=812345&referrer=scryfall&utm_campaign=card_prices&utm_medium=text&utm_source=scryfall"),
+                       "https://www.cardmarket.com/en/Magic/Products?idProduct=812345")
+        XCTAssertEqual(cleanCardmarketLink("https://www.cardmarket.com/en/Magic/Products/Singles/Dominaria/Llanowar-Elves?referrer=scryfall"),
+                       "https://www.cardmarket.com/en/Magic/Products/Singles/Dominaria/Llanowar-Elves")
+        XCTAssertEqual(cleanCardmarketLink("https://www.cardmarket.com/en/Magic/Products/Search?searchString=Teferi's+Reproach&utm_source=scryfall"),
+                       "https://www.cardmarket.com/en/Magic/Products/Search?searchString=Teferi%20s%20Reproach")
+        XCTAssertEqual(storeSearchLink(.cardmarket, "Fire // Ice"), "https://www.cardmarket.com/en/Magic/Products/Search?searchString=Fire%20Ice")
+        XCTAssertEqual(cleanCardmarketLink("https://www.tcgplayer.com/product/1?utm_source=scryfall"), "https://www.tcgplayer.com/product/1?utm_source=scryfall")
+    }
 }

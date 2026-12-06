@@ -326,7 +326,7 @@ struct PriceLine: View {
             Text(loading ? "…" : formatMoney(value, site.currency))
                 .font(.body.bold().monospacedDigit()).lineLimit(1)
             Spacer(minLength: 8)
-            GoButton(site: site, url: url)
+            GoButton(site: site, url: site == .cardmarket ? url.flatMap { URL(string: cleanCardmarketLink($0.absoluteString)) } : url)
         }
         .frame(minHeight: 28)
     }

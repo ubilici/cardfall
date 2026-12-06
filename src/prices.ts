@@ -97,9 +97,38 @@ export function rowPrices(row: PriceRow | null, finish: Finish): DailyPrice & { 
 /** Card Kingdom page of a printing + finish (MTGJSON redirect link). */
 export const ckLink = (code: string | null | undefined) => (code ? `https://mtgjson.com/links/${code}` : null);
 
+/**
+ * Cardmarket's firewall blocks links that look like an attack ("Sorry, you have been blocked"): tracking
+ * parameters (`referrer`, `utm_*`, as in Scryfall's purchase links) and quotes in the search text
+ * (`Teferi's Reproach`). Keeps only the product id / search text, the latter without punctuation.
+ */
+export function cleanCardmarketLink(href: string): string {
+  let u: URL;
+  try {
+    u = new URL(href);
+  } catch {
+    return href;
+  }
+  if (!/(^|\.)cardmarket\.com$/.test(u.hostname)) return href;
+  const keep = new URLSearchParams();
+  const id = u.searchParams.get('idProduct');
+  if (id && /^\d+$/.test(id)) keep.set('idProduct', id);
+  const q = u.searchParams.get('searchString');
+  if (q) keep.set('searchString', searchText(q));
+  const qs = keep.toString();
+  return `${u.origin}${u.pathname}${qs ? `?${qs}` : ''}`;
+}
+
+/** Card name as plain search words: no quotes, slashes or other punctuation ("Teferi's" → "Teferi s"). */
+const searchText = (name: string) =>
+  name
+    .replace(/[^\p{L}\p{N}\s,-]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /** Fallback when there is no exact link: the store's search for the card name. */
 export function searchLink(site: Site, name: string): string {
-  const q = encodeURIComponent(name);
+  const q = encodeURIComponent(site === 'cardmarket' ? searchText(name) : name);
   if (site === 'cardmarket') return `https://www.cardmarket.com/en/Magic/Products/Search?searchString=${q}`;
   if (site === 'tcgplayer') return `https://www.tcgplayer.com/search/magic/product?productLineName=magic&q=${q}`;
   return `https://www.cardkingdom.com/catalog/search?search=header&filter%5Bname%5D=${q}`;

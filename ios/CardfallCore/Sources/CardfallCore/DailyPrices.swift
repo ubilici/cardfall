@@ -86,9 +86,34 @@ public func cardKingdomLink(_ code: String?) -> String? {
     return "https://mtgjson.com/links/\(code)"
 }
 
+/// Card name as plain search words: no quotes, slashes or other punctuation ("Teferi's" → "Teferi s").
+func storeSearchText(_ name: String) -> String {
+    let kept = name.unicodeScalars.map { u -> Character in
+        CharacterSet.letters.contains(u) || CharacterSet.decimalDigits.contains(u) || u == "," || u == "-" ? Character(u) : " "
+    }
+    return String(kept).split(separator: " ").joined(separator: " ")
+}
+
+/// Cardmarket's firewall blocks links that look like an attack ("Sorry, you have been blocked"): tracking
+/// parameters (`referrer`, `utm_*`, as in Scryfall's purchase links) and quotes in the search text
+/// (`Teferi's Reproach`). Keeps only the product id / search text, the latter without punctuation.
+public func cleanCardmarketLink(_ href: String) -> String {
+    guard var c = URLComponents(string: href), let host = c.host, host == "cardmarket.com" || host.hasSuffix(".cardmarket.com") else { return href }
+    var keep: [URLQueryItem] = []
+    if let id = c.queryItems?.first(where: { $0.name == "idProduct" })?.value, !id.isEmpty, id.allSatisfy(\.isNumber) {
+        keep.append(URLQueryItem(name: "idProduct", value: id))
+    }
+    if let q = c.queryItems?.first(where: { $0.name == "searchString" })?.value {
+        keep.append(URLQueryItem(name: "searchString", value: storeSearchText(q.replacingOccurrences(of: "+", with: " "))))
+    }
+    c.queryItems = keep.isEmpty ? nil : keep
+    c.fragment = nil
+    return c.string ?? href
+}
+
 /// Fallback when there is no exact link: the store's search for the card name.
 public func storeSearchLink(_ site: Site, _ name: String) -> String {
-    let q = name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? name
+    let q = (site == .cardmarket ? storeSearchText(name) : name).addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? name
     switch site {
     case .cardmarket: return "https://www.cardmarket.com/en/Magic/Products/Search?searchString=\(q)"
     case .tcgplayer: return "https://www.tcgplayer.com/search/magic/product?productLineName=magic&q=\(q)"

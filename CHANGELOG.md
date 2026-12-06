@@ -27,6 +27,10 @@ Versions before 0.5.1 were assigned retroactively from the commit history; GitHu
 - **Tokens** were matched to the card with the same number in the parent set (Shark token `T 0006 FRC` →
   Teferi's Reproach). A collector line with rarity `T` now asks the set's token set first (`TFRC #6`), and
   when the title names the token of that number, the token replaces the match.
+- **Cardmarket Go ↗ links** opened Cardmarket's "Sorry, you have been blocked" page. Its firewall rejects the
+  tracking parameters in Scryfall's purchase links (`referrer`, `utm_*`) and quotes in search text
+  (`Teferi's`). Links now keep only the product id or plain search words — also for copies already in the
+  inventory (web and iOS).
 - Name check: a short title read ("Shark") counted as a match for any longer name. Now it is searched for in
   the name like any other read, so a different card's short name is a mismatch.
 
