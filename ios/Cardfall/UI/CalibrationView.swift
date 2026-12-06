@@ -38,11 +38,19 @@ final class CalibrationModel: ObservableObject {
 
     var valid: Bool { corners.count == 4 && isConvexQuad(corners) }
 
+    /// Text next to the corner guide: while placing, only the step (the guide shows which corner); then what to do.
     var hint: String {
         let n = corners.count
-        if n == 0 { return "Press Auto to find the card, or tap its top-left corner (title side = top)." }
-        if n < 4 { return "Tap the card's \(Self.labels[n].lowercased()) corner (\(n + 1)/4). Top = title side." }
+        if n == 0 { return "1/4 · or press Auto" }
+        if n < 4 { return "\(n + 1)/4" }
         return valid ? "Drag points to fine-tune." : "Corners must form a convex card shape in order TL → TR → BR → BL. Reset and try again."
+    }
+
+    /// The same in words, for VoiceOver.
+    var spokenHint: String {
+        let n = corners.count
+        if n < 4 { return "Tap the card's \(Self.labels[n].lowercased()) corner, \(n + 1) of 4. Top is the title side. Or press Auto." }
+        return hint
     }
 
     func geometry(_ w: Int, _ h: Int) -> CardGeometry? {
@@ -195,7 +203,13 @@ struct CalibrationView: View {
 
             VStack(spacing: 8) {
                 HStack(alignment: .top, spacing: 8) {
-                    Text(model.hint).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(spacing: 12) {
+                        CornerGuide(placed: model.corners.count, valid: model.corners.count < 4 || model.valid)
+                        Text(model.hint).font(.subheadline).foregroundStyle(model.corners.count < 4 ? Theme.muted : Theme.text)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(model.spokenHint)
                     Button(model.detecting ? "Finding…" : "Auto") { Task { await model.autoDetect() } }
                         .buttonStyle(PillButtonStyle(primary: true))
                         .disabled(model.detecting)
@@ -415,3 +429,84 @@ private struct ZoomControl: View {
         .disabled(camera.minZoom == camera.maxZoom)
     }
 }
+
+/// Which corner to tap next, drawn on a tiny Magic card (title bar = top, art, text box, collector line): placed
+/// corners and the path between them in green, the next corner pulsing yellow with a dashed line to it, the rest grey.
+/// Order TL → TR → BR → BL; with all four the outline closes.
+struct CornerGuide: View {
+    let placed: Int
+    var valid = true
+    @State private var pulse = false
+
+    private static let w: CGFloat = 34
+    private static let h: CGFloat = w * 88 / 63
+    private static let pad: CGFloat = 7
+    private static let unit: [CGPoint] = [CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 0), CGPoint(x: 1, y: 1), CGPoint(x: 0, y: 1)]
+
+    private func corner(_ i: Int) -> CGPoint {
+        CGPoint(x: Self.pad + Self.unit[i % 4].x * Self.w, y: Self.pad + Self.unit[i % 4].y * Self.h)
+    }
+
+    var body: some View {
+        let w = Self.w, h = Self.h, p = Self.pad
+        let n = min(max(placed, 0), 4)
+        let done = valid ? Theme.good : Theme.bad
+        Canvas { ctx, _ in
+            // The card.
+            ctx.fill(Path(roundedRect: CGRect(x: p, y: p, width: w, height: h), cornerRadius: 3), with: .color(Theme.panel2))
+            ctx.stroke(Path(roundedRect: CGRect(x: p, y: p, width: w, height: h), cornerRadius: 3), with: .color(Theme.line), lineWidth: 1)
+            ctx.fill(Path(roundedRect: CGRect(x: p + 3, y: p + 3, width: w - 6, height: h * 0.1), cornerRadius: 1.5), with: .color(Theme.title))
+            ctx.fill(Path(roundedRect: CGRect(x: p + 3, y: p + 3 + h * 0.13, width: w - 6, height: h * 0.42), cornerRadius: 1), with: .color(Theme.line))
+            ctx.fill(Path(roundedRect: CGRect(x: p + 3, y: p + 3 + h * 0.58, width: w - 6, height: h * 0.27), cornerRadius: 1),
+                     with: .color(Theme.line.opacity(0.7)))
+            ctx.fill(Path(roundedRect: CGRect(x: p + 3, y: p + h * 0.9, width: w * 0.45, height: h * 0.045), cornerRadius: 1),
+                     with: .color(Theme.accent.opacity(0.85)))
+            // The order: done segments green, the one to the next corner dashed yellow, the rest faint.
+            for i in 0..<(n == 4 ? 4 : 3) {
+                var seg = Path()
+                seg.move(to: corner(i))
+                seg.addLine(to: corner(i + 1))
+                if i + 1 < n || n == 4 {
+                    ctx.stroke(seg, with: .color(done), lineWidth: 2)
+                } else if i + 1 == n {
+                    ctx.stroke(seg, with: .color(Theme.ok), style: StrokeStyle(lineWidth: 1.5, dash: [3, 2.5]))
+                } else {
+                    ctx.stroke(seg, with: .color(Theme.muted.opacity(0.35)), lineWidth: 1)
+                }
+            }
+            // Corners.
+            for i in 0..<4 {
+                let c = corner(i)
+                let r: CGFloat = i == n ? 4.5 : 3.2
+                let dot = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+                if i < n {
+                    ctx.fill(dot, with: .color(done))
+                } else if i == n {
+                    ctx.fill(dot, with: .color(Theme.ok))
+                } else {
+                    ctx.fill(dot, with: .color(Theme.bg))
+                    ctx.stroke(dot, with: .color(Theme.muted), lineWidth: 1.3)
+                }
+            }
+        }
+        .frame(width: w + 2 * p, height: h + 2 * p)
+        .overlay(alignment: .topLeading) {
+            // Pulsing ring around the next corner.
+            if n < 4 {
+                let c = corner(n)
+                Circle()
+                    .stroke(Theme.ok, lineWidth: 1.5)
+                    .frame(width: 15, height: 15)
+                    .scaleEffect(pulse ? 1.25 : 0.85)
+                    .opacity(pulse ? 0.25 : 0.9)
+                    .position(c)
+                    .frame(width: w + 2 * p, height: h + 2 * p, alignment: .topLeading)
+            }
+        }
+        .onAppear {
+            guard !UIAccessibility.isReduceMotionEnabled else { return }
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
+        }
+    }
+}
+
