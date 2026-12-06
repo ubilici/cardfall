@@ -4,6 +4,22 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.18.2] — 2026-12-06
+
+### Fixed
+- iOS calibration: a tapped corner landed above the finger, and a placed corner could only be grabbed by
+  touching below it. Touches were measured from below the status bar while the points are drawn from the top
+  of the screen; both now use the same coordinates (also for the Free scan tap). Corners can be grabbed from a
+  little further away (44 pt).
+
+### Changed
+- iOS inventory **⋯** menu: the export entries fit on one line ("Export CSV" section: Moxfield…, Archidekt…,
+  ManaBox…, For-sale list…).
+- iOS: store names in full: the card sheet's price rows say Cardmarket / TCGplayer / Card Kingdom instead of
+  CM / TCG / CK, and the inventory shows "Card Kingdom buylist".
+- iOS Settings → Price data: **Update now** shows "Updating…" with a small spinner on the button for at least
+  two seconds, so a fast update still reads as one.
+
 ## [0.18.1] — 2026-12-06
 
 ### Changed
