@@ -64,9 +64,15 @@ def main():
             f"nonExemptEncryption={a.get('usesNonExemptEncryption')}, "
             f"internal={beta.get('internalBuildState')}, external={beta.get('externalBuildState')}"
         )
+        print(f"    audience={a.get('buildAudienceType')}, sdk/platform: see bundles below")
+        for bb in get(f"/v1/builds/{b['id']}/buildBundles?limit=10")["data"]:
+            ba = {k: v for k, v in bb["attributes"].items() if k not in ("bundleId", "dSYMUrl", "fileName")}
+            print(f"    bundle: {json.dumps(ba, sort_keys=True)}")
         individual = get(f"/v1/builds/{b['id']}/individualTesters?limit=50")["data"]
         if individual:
             print(f"    individual testers on this build: {len(individual)}")
+
+    details(app_id)
 
     print("\n== Beta groups ==")
     for g in get(f"/v1/apps/{app_id}/betaGroups?limit=50")["data"]:
@@ -82,6 +88,33 @@ def main():
         print(
             f"{kind} group: allBuilds={a.get('hasAccessToAllBuilds')}, publicLink={a.get('publicLinkEnabled')}, "
             f"builds={versions}, testers={len(testers)} {states}"
+        )
+
+
+def details(app_id):
+    print("\n== App ==")
+    app = get(f"/v1/apps/{app_id}")["data"]
+    if app:
+        a = app["attributes"]
+        print({k: a.get(k) for k in ("primaryLocale", "contentRightsDeclaration", "isOrEverWasMadeForKids")})
+    avail = get(f"/v1/apps/{app_id}/appAvailabilityV2").get("data") or {}
+    if avail:
+        print(f"availability: {avail.get('attributes')}")
+        terr = get(f"/v2/appAvailabilities/{avail['id']}/territoryAvailabilities?limit=200")["data"]
+        on = sum(1 for t in terr if t["attributes"].get("available"))
+        print(f"territories available: {on} of {len(terr)}")
+    else:
+        print("availability: none set")
+    print(f"beta app localizations: {len(get(f'/v1/apps/{app_id}/betaAppLocalizations')['data'])}")
+
+    print("\n== Testers (states only) ==")
+    for t in get(f"/v1/betaTesters?filter[apps]={app_id}&limit=50")["data"]:
+        ta = t["attributes"]
+        builds = get(f"/v1/betaTesters/{t['id']}/builds?limit=20")["data"]
+        apps = get(f"/v1/betaTesters/{t['id']}/apps?limit=20")["data"]
+        print(
+            f"tester: inviteType={ta.get('inviteType')}, state={ta.get('state')}, "
+            f"appsWithAccess={len(apps)}, buildsWithAccess={sorted(x['attributes'].get('version') for x in builds)}"
         )
 
 
