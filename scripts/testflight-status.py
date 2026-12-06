@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print the TestFlight state of the app's latest builds and beta groups (App Store Connect API).
+"""Print the TestFlight state of the app's latest builds, beta groups and registered devices (App Store Connect API).
 
 Reads APPSTORE_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_PRIVATE_KEY and BUNDLE_ID from the environment.
 The repository is public, so this prints states and counts only: never tester names or e-mail addresses.
@@ -103,6 +103,8 @@ def details(app_id):
     else:
         print("availability: NOT SET (App Store Connect -> Pricing and Availability); TestFlight cannot install")
     print(f"beta app localizations: {len(get(f'/v1/apps/{app_id}/betaAppLocalizations')['data'])}")
+    devices = get("/v1/devices?filter[platform]=IOS&filter[status]=ENABLED&limit=200")["data"]
+    print(f"registered iOS devices (ad hoc install page): {len(devices)}")
 
     print("\n== Testers (states only) ==")
     for t in get(f"/v1/betaTesters?filter[apps]={app_id}&limit=50")["data"]:

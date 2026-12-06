@@ -193,7 +193,9 @@ offline mode, store links, price history and movers (price files mocked). `@play
   and on demand: unit tests, build, e2e tests (**a red run blocks the deploy**), price sync, then
   GitHub Pages. Pages must be enabled once under *Settings → Pages → Source: GitHub Actions*.
 - **iOS** (`.github/workflows/ios.yml`) — when `ios/` changes: Swift core tests, app build + simulator tests
-  and, on `main`, a TestFlight upload once the App Store Connect secrets exist (see [ios/README.md](ios/README.md)).
+  and, on `main`, a TestFlight upload plus an ad hoc build for the install page `<site>/ios/` once the App Store
+  Connect secrets exist (see [ios/README.md](ios/README.md)). The Deploy workflow runs again after each iOS run on
+  `main` to put the newest ad hoc build on the page.
 - **Release** (`.github/workflows/release.yml`) — on every push to `main`, creates the GitHub release and tag for
   the version in `package.json` (notes from [CHANGELOG.md](CHANGELOG.md)) if it does not exist yet. Run it
   manually with *backfill* to release the historical versions (GitHub releases start at 0.5.0; earlier

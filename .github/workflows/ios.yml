@@ -1,7 +1,7 @@
 name: iOS
 
-# Native iOS app (ios/): core package tests, simulator build + tests, and on main a TestFlight upload
-# (only once the App Store Connect secrets exist; see ios/README.md).
+# Native iOS app (ios/): core package tests, simulator build + tests, and on main a TestFlight upload plus an ad hoc
+# build for the install page (only once the App Store Connect secrets exist; see ios/README.md).
 
 on:
   push:
@@ -130,6 +130,7 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         run: brew install xcodegen
       - name: Archive
+        id: archive
         if: steps.gate.outputs.ready == 'true'
         working-directory: ios
         run: |
@@ -166,6 +167,48 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID" \
             2>&1 | tail -n 100
+      # Ad hoc build for the install page (GitHub Pages, ios/): the same archive, signed for the devices registered in
+      # the Apple developer account. Runs even if the TestFlight upload failed; the deploy picks up the artifact.
+      - name: Export ad hoc build
+        id: adhoc
+        if: always() && steps.archive.outcome == 'success'
+        run: |
+          set -o pipefail
+          KEY="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          cat > "$RUNNER_TEMP/AdHocOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>release-testing</string>
+            <key>destination</key><string>export</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>thinning</key><string>&lt;none&gt;</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          if ! xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Cardfall.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/AdHocOptions.plist" -exportPath "$RUNNER_TEMP/adhoc" \
+            -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID" \
+            > "$RUNNER_TEMP/adhoc.log" 2>&1; then
+            tail -n 60 "$RUNNER_TEMP/adhoc.log"
+            echo "::error::Ad hoc export failed. Is at least one iPhone registered in the developer account (Certificates, IDs & Profiles → Devices)? See ios/README.md."
+            exit 1
+          fi
+          tail -n 5 "$RUNNER_TEMP/adhoc.log"
+          mkdir -p "$RUNNER_TEMP/ios-adhoc"
+          mv "$RUNNER_TEMP"/adhoc/*.ipa "$RUNNER_TEMP/ios-adhoc/Cardfall.ipa"
+          VERSION=$(node -p "require('./package.json').version")
+          BUILD="${{ github.run_number }}.${{ github.run_attempt }}"
+          node -e 'const [v,b,id,c]=process.argv.slice(1);console.log(JSON.stringify({version:v,build:b,bundleId:id,commit:c,date:new Date().toISOString()}))' \
+            "$VERSION" "$BUILD" "$BUNDLE_ID" "$GITHUB_SHA" > "$RUNNER_TEMP/ios-adhoc/info.json"
+          ls -l "$RUNNER_TEMP/ios-adhoc"
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.adhoc.outcome == 'success'
+        with:
+          name: ios-adhoc
+          path: ${{ runner.temp }}/ios-adhoc/
+          retention-days: 90
       - name: Remove the key
         if: always()
         run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8

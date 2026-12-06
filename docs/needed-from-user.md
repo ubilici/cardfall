@@ -22,6 +22,10 @@ first build (0.15.1) was uploaded to TestFlight by GitHub Actions the same day. 
   Availability** (left menu, under *Monetization* / *General*): **Price:** choose a price (Free is fine) →
   **App Availability:** **Set Up Availability** → all countries or at least your own → **Save**. Nothing is
   published by this; the app still needs a review before it reaches the App Store.
+- [ ] **Register your iPhone for the ad hoc install page** (2026-12-06; the way around TestFlight).
+  Apple Developer → Certificates, IDs & Profiles → **Devices** → **+** → Platform **iOS**, Device Name e.g.
+  "iPhone", Device ID = the UDID you sent in chat → Continue → Register. Then tell Claude: it starts a new
+  build, and the app installs from the site's **ios/** page (Safari → Install).
 - [ ] **Open an Apple Developer support case** (2026-12-06). Every build is valid and in the internal group, the
   availability is set, yet TestFlight answers "The requested app is not available or doesn't exist". Apple's
   forums show the same on many accounts since autumn 2026 (often new ones); it was fixed only by Apple, through a

@@ -4,6 +4,13 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.17.0] — 2026-12-06
+
+### Added
+- **iOS install page without TestFlight** (`<site>/ios/`): every iOS build on `main` is also exported as an
+  ad hoc build for the iPhones registered in the developer account, and the site gets a page that installs it
+  from Safari. The TestFlight status workflow also reports how many devices are registered.
+
 ## [0.16.1] — 2026-12-06
 
 ### Changed

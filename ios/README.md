@@ -122,3 +122,21 @@ The bundle id defaults to `app.cardfall.scanner`. To use another one, set the re
 5. **Install from TestFlight.** After the next push to `main` that touches `ios/`, the build appears in App
    Store Connect → TestFlight after processing (around 10–30 minutes). Add yourself as an internal tester and
    install it with the TestFlight app.
+
+## Ad hoc install page (no TestFlight)
+
+Besides the TestFlight upload, the same job exports an **ad hoc** build: signed for the iPhones registered in the
+developer account, installed straight from a web page. No TestFlight, no review, no 90-day limit (the ad hoc
+profile lasts a year).
+
+- **Page:** `<site>/ios/` on GitHub Pages (e.g. `https://<user>.github.io/cardfall/ios/`). Open it in Safari on
+  the iPhone and tap **Install**. A newer build installs over the old one and keeps the inventory.
+- **How it gets there:** the iOS workflow uploads the artifact `ios-adhoc` (`Cardfall.ipa` + `info.json`);
+  when that run finishes, the Deploy workflow fetches the newest one and writes `ios/manifest.plist` and
+  `ios/index.html` with `scripts/ios-install-page.mjs`. Artifacts expire after 90 days without a new iOS build.
+- **Devices:** register each iPhone once in Apple Developer → Certificates, IDs & Profiles → **Devices** → **+**
+  (platform iOS, any name, the UDID). Up to 100 iPhones a year. The UDID never goes into this repository.
+  A newly registered device needs a new build (push to `main`, or Actions → iOS → Run workflow).
+  Find the UDID with the phone on a cable: Finder on a Mac, or the Apple Devices app on Windows (click the
+  serial number until the UDID shows).
+- The ipa on the page is public, but it installs only on registered devices.
