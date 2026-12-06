@@ -4,6 +4,13 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.16.1] — 2026-12-06
+
+### Changed
+- iOS: TestFlight builds are made with Xcode 27 (iOS 27 SDK); the tests still run on the macOS 26 image.
+- New **TestFlight status** workflow (Actions → TestFlight status → Run workflow): prints the state of the latest
+  builds, the beta groups and the app's availability, so an install that TestFlight refuses can be diagnosed.
+
 ## [0.16.0] — 2026-12-06
 
 ### Added
