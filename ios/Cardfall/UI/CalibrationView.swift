@@ -243,14 +243,17 @@ struct CalibrationView: View {
         }
     }
 
+    // Global coordinates: the preview layer fills the window from its top left, so window points are layer points.
+    // (.local was measured below the safe area while the Canvas draws from the top of the screen: corners landed
+    // above the finger and could only be grabbed below them.)
     private var dragGesture: some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .onChanged { v in
                 if dragStart == nil {
                     // Nearest corner within reach, or a new corner where the finger went down.
                     let pts = model.corners.map { bridge.toView($0) }
                     let near = pts.enumerated().map { ($0.offset, hypot($0.element.x - v.startLocation.x, $0.element.y - v.startLocation.y)) }
-                        .filter { $0.1 < 36 }.min { $0.1 < $1.1 }?.0
+                        .filter { $0.1 < 44 }.min { $0.1 < $1.1 }?.0
                     if let i = near {
                         dragStart = (i, model.corners[i], v.startLocation)
                     } else if model.corners.count < 4 {

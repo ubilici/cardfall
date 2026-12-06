@@ -171,7 +171,7 @@ struct InventoryView: View {
                 if bl.priced {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(formatMoney(bl.value(status), .USD)).font(.headline.monospacedDigit()).foregroundStyle(Theme.good)
-                        Text("CK buylist").font(.caption2).foregroundStyle(Theme.muted)
+                        Text("Card Kingdom buylist").font(.caption2).foregroundStyle(Theme.muted)
                     }
                 }
             }
@@ -240,19 +240,20 @@ struct InventoryView: View {
             .accessibilityLabel("Sort")
     }
 
-    /// One label style throughout: verb + object, "…" when a picker or sheet follows.
+    /// One label per line: the section names the action, "…" when a picker or share sheet follows.
     private var moreMenu: some View {
         Menu {
             Section("Import") {
                 Button("Import CSV…", systemImage: "square.and.arrow.down") { openImporter(.csv) }
             }
-            Section("Export") {
+            // Short labels so every entry stays on one line; the section title says what they do.
+            Section("Export CSV") {
                 ForEach(CsvFormat.allCases, id: \.self) { f in
-                    Button("Export \(f.name) CSV…", systemImage: "square.and.arrow.up") {
+                    Button("\(f.name)…", systemImage: "square.and.arrow.up") {
                         shareText(collectionCsv(store.items, f), "cardfall-\(f.rawValue)-\(stamp).csv")
                     }
                 }
-                Button("Export for-sale CSV…", systemImage: "tag") { shareText(forSaleCsv(store.items), "cardfall-for-sale-\(stamp).csv") }
+                Button("For-sale list…", systemImage: "tag") { shareText(forSaleCsv(store.items), "cardfall-for-sale-\(stamp).csv") }
             }
             Section("Prices · last: \(lastDay(lastPriceUpdate))") {
                 Button("Refresh prices", systemImage: "arrow.clockwise") { Task { await refresh(force: true) } }

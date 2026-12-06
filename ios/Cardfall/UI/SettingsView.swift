@@ -252,10 +252,11 @@ private struct PriceDataSection: View {
             Button {
                 Task { await app.updatePrices() }
             } label: {
-                HStack {
-                    Label(app.updatingPrices ? "Updating…" : "Update now", systemImage: "arrow.triangle.2.circlepath")
-                    Spacer()
-                    if app.updatingPrices { ProgressView() }
+                // While updating, a small spinner takes the icon's place.
+                if app.updatingPrices {
+                    Label { Text("Updating…") } icon: { ProgressView().controlSize(.small) }
+                } else {
+                    Label("Update now", systemImage: "arrow.triangle.2.circlepath")
                 }
             }
             .disabled(app.updatingPrices)

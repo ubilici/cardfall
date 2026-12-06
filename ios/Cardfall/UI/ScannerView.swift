@@ -16,7 +16,7 @@ struct ScannerView: View {
                 .ignoresSafeArea()
                 .overlay { ZoneOverlay(bridge: bridge).ignoresSafeArea().allowsHitTesting(false) }
                 .contentShape(Rectangle())
-                .onTapGesture(coordinateSpace: .local) { loc in app.tapped(at: bridge.toFrame(loc)) }
+                .onTapGesture(coordinateSpace: .global) { loc in app.tapped(at: bridge.toFrame(loc)) }  // window = layer points
             Color.white.opacity(flashOn ? 0.55 : 0).ignoresSafeArea().allowsHitTesting(false)
             if app.userPaused { pauseBadge }
 

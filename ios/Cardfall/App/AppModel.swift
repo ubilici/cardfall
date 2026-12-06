@@ -558,18 +558,24 @@ final class AppModel: ObservableObject {
     // MARK: Prices
 
     /// Fetches the newest published price extract (bypassing caches) and re-prices the whole inventory.
+    /// "Updating…" stays at least two seconds, so a fast update still reads as one.
     func updatePrices() async {
         guard !updatingPrices else { return }
         updatingPrices = true
-        defer { updatingPrices = false }
-        guard let m = await daily.reload() else {
-            showToast("Could not reach the price server — try again later.")
-            return
+        let started = Date()
+        let message: String
+        if let m = await daily.reload() {
+            priceMeta = m
+            let n = await inventory.refreshPrices(client: scryfall, daily: daily, force: true)
+            pricesCheckedAt = Date()
+            message = n > 0 ? "Prices of \(m.date) applied to \(n) printing\(n == 1 ? "" : "s")" : "Prices of \(m.date) loaded"
+        } else {
+            message = "Could not reach the price server — try again later."
         }
-        priceMeta = m
-        let n = await inventory.refreshPrices(client: scryfall, daily: daily, force: true)
-        pricesCheckedAt = Date()
-        showToast(n > 0 ? "Prices of \(m.date) applied to \(n) printing\(n == 1 ? "" : "s")" : "Prices of \(m.date) loaded")
+        let left = 2 - Date().timeIntervalSince(started)
+        if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000)) }
+        updatingPrices = false
+        showToast(message)
     }
 
     // MARK: Debug export

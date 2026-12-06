@@ -260,15 +260,7 @@ struct MoxMark: View {
 // MARK: Stores
 
 extension Site {
-    /// Short mark (design C) in a colour close to the store's own.
-    var mark: String {
-        switch self {
-        case .cardmarket: return "CM"
-        case .tcgplayer: return "TCG"
-        case .cardkingdom: return "CK"
-        }
-    }
-
+    /// Badge colour close to the store's own.
     var markColor: Color {
         switch self {
         case .cardmarket: return Color(hex: 0x1B3A6B)
@@ -282,10 +274,14 @@ struct SiteMark: View {
     let site: Site
 
     var body: some View {
-        Text(site.mark)
+        // The store's full name (one width for all three, so the prices line up).
+        Text(site.name)
             .font(.system(size: 11, weight: .heavy))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .foregroundStyle(.white)
-            .frame(width: 34, height: 22)
+            .padding(.horizontal, 6)
+            .frame(width: 92, height: 22)
             .background(site.markColor, in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(site == .tcgplayer ? Color(hex: 0x24507E) : .clear, lineWidth: 1))
             .accessibilityLabel(site.name)
