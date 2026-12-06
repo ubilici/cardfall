@@ -33,7 +33,7 @@ Backups are the same JSON file as the web app's, so an inventory moves between t
 | `CardfallTests/` | Simulator tests: Vision OCR on rendered collector lines. |
 | `project.yml` | [XcodeGen](https://github.com/yonaskolb/XcodeGen) spec. The `.xcodeproj` is generated, not committed. |
 
-## Build and run (needs a Mac with Xcode 26)
+## Build and run (needs a Mac with Xcode 27)
 
 ```sh
 brew install xcodegen

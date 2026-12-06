@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Selects the newest stable (non-beta) Xcode installed on the macOS runner. The runner's default can lag
-# behind, and App Store Connect wants apps built with the newest iOS SDK (iOS 27 SDK from April 2027).
+# Selects the newest stable (non-beta) Xcode installed on the macOS runner (the jobs run on the `xcode-27`
+# image, whose default is not always the newest). App Store Connect wants apps built with the newest iOS SDK
+# (iOS 27 SDK from April 2027).
 # MIN_IOS_SDK=<major>: warn when the selected SDK is older than that.
 set -euo pipefail
 echo "Installed:"
