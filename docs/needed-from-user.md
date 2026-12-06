@@ -10,9 +10,11 @@ Last updated: 2026-12-06
 
 ## A. iOS app: App Store Connect setup and first TestFlight build
 
-**Status:** done. API key, bundle id, app record and the four GitHub secrets were delivered on 2026-12-05. The
-first build (0.15.1) was uploaded to TestFlight by GitHub Actions the same day. Every push to `main` that touches
-`ios/` or the version uploads a new build; the workflow can also be started by hand (Actions → iOS → Run workflow).
+**Status:** the app is installed **ad hoc** from the site's `ios/` page (since 2026-12-06). **TestFlight is paused**
+at the user's request: installs from it fail on Apple's side. Every push to `main` that touches `ios/` or the
+version builds a new ad hoc version; the workflow can also be started by hand (Actions → iOS → Run workflow).
+To use TestFlight again: set the repository variable `IOS_TESTFLIGHT` to `true` (Settings → Secrets and
+variables → Actions → Variables).
 
 - [x] **API key**, **bundle id**, **app record**, **GitHub secrets** (`APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID`,
   `APPSTORE_PRIVATE_KEY`, `APPLE_TEAM_ID`). Delivered 2026-12-05. Steps, for reference:
@@ -22,16 +24,16 @@ first build (0.15.1) was uploaded to TestFlight by GitHub Actions the same day. 
   Availability** (left menu, under *Monetization* / *General*): **Price:** choose a price (Free is fine) →
   **App Availability:** **Set Up Availability** → all countries or at least your own → **Save**. Nothing is
   published by this; the app still needs a review before it reaches the App Store.
-- [ ] **Register your iPhone for the ad hoc install page** (2026-12-06; the way around TestFlight).
+- [x] **Register your iPhone for the ad hoc install page** (done 2026-12-06; the way around TestFlight).
   Apple Developer → Certificates, IDs & Profiles → **Devices** → **+** → Platform **iOS**, Device Name e.g.
   "iPhone", Device ID = the UDID you sent in chat → Continue → Register. Then tell Claude: it starts a new
   build, and the app installs from the site's **ios/** page (Safari → Install).
-- [ ] **Open an Apple Developer support case** (2026-12-06). Every build is valid and in the internal group, the
+- [ ] *(optional, TestFlight paused)* **Open an Apple Developer support case** (2026-12-06). Every build is valid and in the internal group, the
   availability is set, yet TestFlight answers "The requested app is not available or doesn't exist". Apple's
   forums show the same on many accounts since autumn 2026 (often new ones); it was fixed only by Apple, through a
   support case. developer.apple.com/contact → **Distribution** → **TestFlight**; Claude drafted the text in chat.
   Before that, check App Store Connect → **Business** (Agreements) for anything pending.
-- [ ] **Install the app from TestFlight and try it on your iPhone.**
+- [ ] *(optional, TestFlight paused)* **Install the app from TestFlight and try it on your iPhone.**
   1. App Store Connect → Apps → the app → **TestFlight**. The build appears after Apple's processing
      (about 10–30 minutes). Export compliance is answered by the app itself (no non-exempt encryption).
   2. **Internal Testing** → **+** → create a group, add yourself (your App Store Connect user).

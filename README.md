@@ -44,8 +44,8 @@ thresholds — which needs debug exports from real sessions (see
 
 **Native iOS app (in progress):** [`ios/`](ios/README.md) holds a native iPhone version with the same features.
 It uses Apple Vision for text recognition (the Live Text engine), a better camera pipeline (macro lens switching,
-4K, focus locked on the collector line) and haptics. It is built in GitHub Actions and delivered through
-TestFlight. Backups move between the web app and the iOS app.
+4K, focus locked on the collector line) and haptics. It is built in GitHub Actions and installed from the
+site's `ios/` page as an ad hoc build (TestFlight is paused). Backups move between the web app and the iOS app.
 
 ## ✨ Features
 
@@ -195,8 +195,8 @@ offline mode, store links, price history and movers (price files mocked). `@play
   and on demand: unit tests, build, e2e tests (**a red run blocks the deploy**), price sync, then
   GitHub Pages. Pages must be enabled once under *Settings → Pages → Source: GitHub Actions*.
 - **iOS** (`.github/workflows/ios.yml`) — when `ios/` changes: Swift core tests, app build + simulator tests
-  and, on `main`, a TestFlight upload plus an ad hoc build for the install page `<site>/ios/` once the App Store
-  Connect secrets exist (see [ios/README.md](ios/README.md)). The Deploy workflow runs again after each iOS run on
+  and, on `main`, an ad hoc build for the install page `<site>/ios/` once the App Store Connect secrets exist
+  (TestFlight upload paused; repository variable `IOS_TESTFLIGHT=true` turns it back on) (see [ios/README.md](ios/README.md)). The Deploy workflow runs again after each iOS run on
   `main` to put the newest ad hoc build on the page.
 - **Release** (`.github/workflows/release.yml`) — on every push to `main`, creates the GitHub release and tag for
   the version in `package.json` (notes from [CHANGELOG.md](CHANGELOG.md)) if it does not exist yet. Run it

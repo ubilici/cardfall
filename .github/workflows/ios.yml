@@ -1,7 +1,8 @@
 name: iOS
 
-# Native iOS app (ios/): core package tests, simulator build + tests, and on main a TestFlight upload plus an ad hoc
-# build for the install page (only once the App Store Connect secrets exist; see ios/README.md).
+# Native iOS app (ios/): core package tests, simulator build + tests, and on main an ad hoc build for the install
+# page (only once the App Store Connect secrets exist; see ios/README.md). The TestFlight upload is off unless the
+# repository variable IOS_TESTFLIGHT is "true".
 
 on:
   push:
@@ -99,7 +100,7 @@ jobs:
           echo "Build succeeded"
 
   testflight:
-    name: TestFlight upload
+    name: Ad hoc build
     needs: [core, app, sdk27]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: xcode-27
@@ -109,6 +110,8 @@ jobs:
       PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'app.cardfall.scanner' }}
+      # TestFlight is paused (installs from it failed on Apple's side); set the variable to "true" to upload again.
+      TESTFLIGHT: ${{ vars.IOS_TESTFLIGHT == 'true' }}
     steps:
       - name: Check the App Store Connect secrets
         id: gate
@@ -148,7 +151,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" 2>&1 | tail -n 200
       - name: Upload to TestFlight
-        if: steps.gate.outputs.ready == 'true'
+        if: steps.gate.outputs.ready == 'true' && env.TESTFLIGHT == 'true'
         run: |
           set -o pipefail
           KEY="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
@@ -168,7 +171,7 @@ jobs:
             -allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID" \
             2>&1 | tail -n 100
       # Ad hoc build for the install page (GitHub Pages, ios/): the same archive, signed for the devices registered in
-      # the Apple developer account. Runs even if the TestFlight upload failed; the deploy picks up the artifact.
+      # the Apple developer account. Runs even if a TestFlight upload failed; the deploy picks up the artifact.
       - name: Export ad hoc build
         id: adhoc
         if: always() && steps.archive.outcome == 'success'

@@ -93,7 +93,9 @@ The `iOS` workflow (`.github/workflows/ios.yml`) has three jobs:
 
 1. **Core package tests:** `swift test` on macOS.
 2. **App build + simulator tests:** generates the project, then builds and tests it on an iPhone simulator.
-3. **TestFlight upload:** runs on `main` only, after both jobs above pass.
+3. **Ad hoc build** (and TestFlight upload): runs on `main` only, after both jobs above pass.
+   - **TestFlight is paused** (installs failed on Apple's side, see `docs/needed-from-user.md`): the upload step
+     runs only when the repository **variable** `IOS_TESTFLIGHT` is `true`. The ad hoc build always runs.
    - The build is archived with automatic (cloud) signing.
    - **Version** is `package.json`'s version. **Build** is `<run number>.<attempt>`.
    - The job is skipped (with a notice) until these repository secrets exist:
@@ -125,7 +127,7 @@ The bundle id defaults to `app.cardfall.scanner`. To use another one, set the re
 
 ## Ad hoc install page (no TestFlight)
 
-Besides the TestFlight upload, the same job exports an **ad hoc** build: signed for the iPhones registered in the
+The same job exports an **ad hoc** build (the way the app is installed for now): signed for the iPhones registered in the
 developer account, installed straight from a web page. No TestFlight, no review, no 90-day limit (the ad hoc
 profile lasts a year).
 
