@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   screenshots:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
@@ -32,7 +32,9 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           d = json.load(sys.stdin)["devices"]
-          ios = sorted((k for k in d if "iOS" in k), key=lambda k: [int(x) for x in k.split("iOS-")[-1].split("-")], reverse=True)
+          import re
+          ver = lambda k: [int(x) for x in re.findall(r"\d+", (re.search(r"iOS-([\d-]+)", k) or re.search("()", k)).group(1))]
+          ios = sorted((k for k in d if "iOS" in k), key=ver, reverse=True)
           for k in ios:
               phones = [x for x in d[k] if x["name"].startswith("iPhone")]
               pro = [x for x in phones if "Pro" in x["name"] and "Max" not in x["name"]]

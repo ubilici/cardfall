@@ -20,7 +20,8 @@ concurrency:
 jobs:
   core:
     name: Core package tests
-    runs-on: xcode-27
+    # Vision OCR (CardfallVision tests) fails inside the macOS 27 VM of the xcode-27 image; tests stay here.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
       - name: Use the newest Xcode
@@ -31,7 +32,7 @@ jobs:
 
   app:
     name: App build + simulator tests
-    runs-on: xcode-27
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
       - name: Use the newest Xcode
@@ -47,7 +48,9 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           d = json.load(sys.stdin)["devices"]
-          ios = sorted((k for k in d if "iOS" in k), key=lambda k: [int(x) for x in k.split("iOS-")[-1].split("-")], reverse=True)
+          import re
+          ver = lambda k: [int(x) for x in re.findall(r"\d+", (re.search(r"iOS-([\d-]+)", k) or re.search("()", k)).group(1))]
+          ios = sorted((k for k in d if "iOS" in k), key=ver, reverse=True)
           for k in ios:
               for dev in d[k]:
                   if dev["name"].startswith("iPhone"):
@@ -68,9 +71,36 @@ jobs:
           fi
           grep -E "Test Case|Executed" "$LOG" | tail -n 40
 
+  sdk27:
+    name: Build with Xcode 27 (iOS 27 SDK)
+    # The App Store wants the newest SDK (iOS 27 from April 2027): the TestFlight archive is built on this
+    # image, so every push checks that the app compiles with it.
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+      - name: Use the newest Xcode
+        env:
+          MIN_IOS_SDK: '27'
+        run: .github/select-xcode.sh
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build for iOS devices
+        working-directory: ios
+        run: |
+          xcodegen generate
+          LOG="$RUNNER_TEMP/xcodebuild.log"
+          if ! xcodebuild build -project Cardfall.xcodeproj -scheme Cardfall -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO > "$LOG" 2>&1; then
+            grep -E "error:" "$LOG" | sort -u | head -100
+            tail -n 80 "$LOG"
+            exit 1
+          fi
+          grep -E "warning:" "$LOG" | sort -u | head -40 || true
+          echo "Build succeeded"
+
   testflight:
     name: TestFlight upload
-    needs: [core, app]
+    needs: [core, app, sdk27]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: xcode-27
     env:
