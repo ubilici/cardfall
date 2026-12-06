@@ -17,6 +17,11 @@ first build (0.15.1) was uploaded to TestFlight by GitHub Actions the same day. 
 - [x] **API key**, **bundle id**, **app record**, **GitHub secrets** (`APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID`,
   `APPSTORE_PRIVATE_KEY`, `APPLE_TEAM_ID`). Delivered 2026-12-05. Steps, for reference:
   [ios/README.md](../ios/README.md) → "One-time setup in Apple's portals".
+- [ ] **Set Pricing and Availability** (found 2026-12-06: not set, and TestFlight then refuses to install with
+  "The requested app is not available or doesn't exist"). App Store Connect → Apps → the app → **Pricing and
+  Availability** (left menu, under *Monetization* / *General*): **Price:** choose a price (Free is fine) →
+  **App Availability:** **Set Up Availability** → all countries or at least your own → **Save**. Nothing is
+  published by this; the app still needs a review before it reaches the App Store.
 - [ ] **Install the app from TestFlight and try it on your iPhone.**
   1. App Store Connect → Apps → the app → **TestFlight**. The build appears after Apple's processing
      (about 10–30 minutes). Export compliance is answered by the app itself (no non-exempt encryption).

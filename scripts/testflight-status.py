@@ -64,10 +64,7 @@ def main():
             f"nonExemptEncryption={a.get('usesNonExemptEncryption')}, "
             f"internal={beta.get('internalBuildState')}, external={beta.get('externalBuildState')}"
         )
-        print(f"    audience={a.get('buildAudienceType')}, sdk/platform: see bundles below")
-        for bb in get(f"/v1/builds/{b['id']}/buildBundles?limit=10")["data"]:
-            ba = {k: v for k, v in bb["attributes"].items() if k not in ("bundleId", "dSYMUrl", "fileName")}
-            print(f"    bundle: {json.dumps(ba, sort_keys=True)}")
+        print(f"    audience={a.get('buildAudienceType')}")
         individual = get(f"/v1/builds/{b['id']}/individualTesters?limit=50")["data"]
         if individual:
             print(f"    individual testers on this build: {len(individual)}")
@@ -104,7 +101,7 @@ def details(app_id):
         on = sum(1 for t in terr if t["attributes"].get("available"))
         print(f"territories available: {on} of {len(terr)}")
     else:
-        print("availability: none set")
+        print("availability: NOT SET (App Store Connect -> Pricing and Availability); TestFlight cannot install")
     print(f"beta app localizations: {len(get(f'/v1/apps/{app_id}/betaAppLocalizations')['data'])}")
 
     print("\n== Testers (states only) ==")
