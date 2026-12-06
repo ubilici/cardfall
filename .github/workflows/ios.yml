@@ -5,7 +5,7 @@ name: iOS
 
 on:
   push:
-    paths: ['ios/**', '.github/workflows/ios.yml', 'package.json', 'CHANGELOG.md']
+    paths: ['ios/**', '.github/workflows/ios.yml', '.github/select-xcode.sh', 'package.json', 'CHANGELOG.md']
   pull_request:
     paths: ['ios/**', '.github/workflows/ios.yml']
   workflow_dispatch:
@@ -23,6 +23,8 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
+      - name: Use the newest Xcode
+        run: .github/select-xcode.sh
       - run: swift --version
       - name: swift test (CardfallCore)
         run: swift test --package-path ios/CardfallCore
@@ -32,6 +34,8 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
+      - name: Use the newest Xcode
+        run: .github/select-xcode.sh
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate the Xcode project
@@ -87,6 +91,11 @@ jobs:
           fi
       - uses: actions/checkout@v7
         if: steps.gate.outputs.ready == 'true'
+      - name: Use the newest Xcode
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          MIN_IOS_SDK: '27'
+        run: .github/select-xcode.sh
       - name: Install XcodeGen
         if: steps.gate.outputs.ready == 'true'
         run: brew install xcodegen

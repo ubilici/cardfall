@@ -88,6 +88,8 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
+      - name: Use the newest Xcode
+        run: .github/select-xcode.sh
       - name: Build cardfall-replay
         run: swift build -c release --package-path ios/CardfallCore --product cardfall-replay
       - name: Replay

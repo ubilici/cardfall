@@ -6,7 +6,7 @@ name: iOS screenshots
 
 on:
   push:
-    paths: ['ios/Cardfall/**', 'ios/project.yml', '.github/workflows/ios-screenshots.yml']
+    paths: ['ios/Cardfall/**', 'ios/project.yml', '.github/workflows/ios-screenshots.yml', '.github/select-xcode.sh']
   workflow_dispatch:
 
 permissions:
@@ -22,6 +22,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+      - name: Use the newest Xcode
+        run: .github/select-xcode.sh
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Pick an iPhone simulator
