@@ -90,22 +90,6 @@ struct InventoryView: View {
                 }
             }
             .refreshable { await refresh(force: true) }
-            .overlay {
-                if let success {
-                    SuccessHUD(text: success)
-                        .id(success)
-                        .transition(.scale(scale: 0.85).combined(with: .opacity))
-                        .task {
-                            try? await Task.sleep(nanoseconds: 1_800_000_000)
-                            withAnimation(.easeOut(duration: 0.25)) { self.success = nil }
-                        }
-                }
-            }
-            .alert(failure?.title ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }), presenting: failure) { _ in
-                Button("OK", role: .cancel) {}
-            } message: { f in
-                Text(f.message)
-            }
             .overlay(alignment: .bottom) {
                 if let busy {
                     HStack(spacing: 8) { ProgressView(); Text(busy).font(.subheadline) }
@@ -140,10 +124,7 @@ struct InventoryView: View {
             .sheet(item: $importResult) { r in importResultView(r).preferredColorScheme(.dark) }
             .fileImporter(isPresented: $showImporter,
                           allowedContentTypes: importKind == .backup ? [.json] : [.commaSeparatedText, .plainText]) { res in
-                switch res {
-                case .success(let url): importKind == .backup ? readBackup(url) : readCsv(url)
-                case .failure(let e): fail(importKind == .backup ? "Restore failed" : "Import failed", "The file could not be opened: \(e.localizedDescription)")
-                }
+                picked(res)
             }
             .confirmationDialog(csvQuestion, isPresented: Binding(get: { pendingCsv != nil }, set: { if !$0 { pendingCsv = nil } }), titleVisibility: .visible) {
                 Button("Import") { if let p = pendingCsv { Task { await runImport(p.rows) } } }
@@ -164,6 +145,29 @@ struct InventoryView: View {
                     : (days ?? 0) > 2 ? "Daily prices are from \(m!.date) (\(days!) days old)." : ""
                 await refresh(force: false)
             }
+        }
+        .overlay { successLayer }
+        .alert(failure?.title ?? "", isPresented: failureShown, presenting: failure) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { f in
+            Text(f.message)
+        }
+    }
+
+    private var failureShown: Binding<Bool> {
+        Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
+    }
+
+    @ViewBuilder
+    private var successLayer: some View {
+        if let success {
+            SuccessHUD(text: success)
+                .id(success)
+                .transition(.scale(scale: 0.85).combined(with: .opacity))
+                .task {
+                    try? await Task.sleep(nanoseconds: 1_800_000_000)
+                    withAnimation(.easeOut(duration: 0.25)) { self.success = nil }
+                }
         }
     }
 
@@ -332,6 +336,17 @@ struct InventoryView: View {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         return try Data(contentsOf: url)
+    }
+
+    private func picked(_ res: Result<URL, Error>) {
+        let backup = importKind == .backup
+        switch res {
+        case .success(let url):
+            if backup { readBackup(url) } else { readCsv(url) }
+        case .failure(let e):
+            let title = backup ? "Restore failed" : "Import failed"
+            fail(title, "The file could not be opened: " + e.localizedDescription)
+        }
     }
 
     private func fail(_ title: String, _ message: String) {
