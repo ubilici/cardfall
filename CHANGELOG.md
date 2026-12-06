@@ -4,6 +4,17 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.19.0] — 2026-12-06
+
+### Added
+- iOS: **Import CSV…** and **Restore backup…** say why they failed, in an alert instead of a toast hidden behind
+  the inventory: the file could not be opened or read; it is a backup picked under Import (or a CSV under
+  Restore), with the right menu entry named; the backup is broken (with where, e.g. `inventory[3].copies`); the
+  CSV has no Name / Scryfall ID column; Scryfall could not be reached; no row matched a card.
+- iOS: a successful import or restore shows a short green check mark with what happened ("Imported 12 cards",
+  "Backup restored · 240 cards in the inventory"), with a success haptic. An import that skipped some rows still
+  opens the list of those rows.
+
 ## [0.18.2] — 2026-12-06
 
 ### Fixed
