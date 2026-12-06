@@ -430,8 +430,8 @@ private struct ZoomControl: View {
     }
 }
 
-/// Which corner to tap next, drawn on a tiny Magic card (title bar = top, art, text box, collector line): placed
-/// corners and the path between them in green, the next corner pulsing yellow with a dashed line to it, the rest grey.
+/// Which corner to tap next, drawn on a small card outline (pink band = title side = top): placed corners and the
+/// path between them in green, the next corner pulsing yellow with a dashed line to it, the rest grey.
 /// Order TL → TR → BR → BL; with all four the outline closes.
 struct CornerGuide: View {
     let placed: Int
@@ -455,12 +455,8 @@ struct CornerGuide: View {
             // The card.
             ctx.fill(Path(roundedRect: CGRect(x: p, y: p, width: w, height: h), cornerRadius: 3), with: .color(Theme.panel2))
             ctx.stroke(Path(roundedRect: CGRect(x: p, y: p, width: w, height: h), cornerRadius: 3), with: .color(Theme.line), lineWidth: 1)
-            ctx.fill(Path(roundedRect: CGRect(x: p + 3, y: p + 3, width: w - 6, height: h * 0.1), cornerRadius: 1.5), with: .color(Theme.title))
-            ctx.fill(Path(roundedRect: CGRect(x: p + 3, y: p + 3 + h * 0.13, width: w - 6, height: h * 0.42), cornerRadius: 1), with: .color(Theme.line))
-            ctx.fill(Path(roundedRect: CGRect(x: p + 3, y: p + 3 + h * 0.58, width: w - 6, height: h * 0.27), cornerRadius: 1),
-                     with: .color(Theme.line.opacity(0.7)))
-            ctx.fill(Path(roundedRect: CGRect(x: p + 3, y: p + h * 0.9, width: w * 0.45, height: h * 0.045), cornerRadius: 1),
-                     with: .color(Theme.accent.opacity(0.85)))
+            // Title side (= top) as a band along the top edge.
+            ctx.fill(Path(roundedRect: CGRect(x: p, y: p, width: w, height: h * 0.12), cornerRadius: 3), with: .color(Theme.title.opacity(0.55)))
             // The order: done segments green, the one to the next corner dashed yellow, the rest faint.
             for i in 0..<(n == 4 ? 4 : 3) {
                 var seg = Path()

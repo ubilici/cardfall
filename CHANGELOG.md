@@ -4,6 +4,12 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.18.1] — 2026-12-06
+
+### Changed
+- iOS calibration corner guide: a plain card outline with a pink band on the title side (= top), without the
+  drawing of art, text box and collector line.
+
 ## [0.18.0] — 2026-12-06
 
 ### Changed
