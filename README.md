@@ -57,8 +57,8 @@ TestFlight. Backups move between the web app and the iOS app.
   - **Free scan** needs no stand and no calibration: hold the phone over a card and tap it on the screen. The
     app finds the card outline in that frame and picks the title side by reading the collector line both ways
     round. It then reads the card like a drop, with the same review, sounds and inventory. *Scan now* does the
-    same without a tap. On iOS the tap also focuses there, and the card under the finger wins over others in
-    view.
+    same without a tap. On iOS the tap also focuses there and scans only the card under the finger (never a
+    neighbour).
 - **Calibration** — press **Auto** (finds the card outline in the frame and picks the title side by reading
   the collector line both ways) or tap the card's four corners (TL → TR → BR → BL, title side = top).
   Fine-tune by dragging (half speed + magnifier); if the title side is wrong, **Reset** and tap the corners.
@@ -117,11 +117,12 @@ TestFlight. Backups move between the web app and the iOS app.
 
 - **Inventory** (tap the card counter) — one entry per printing × finish × condition; each copy has its own
   status (*Keep* / *For sale* / *In deck*) and an optional asking price in EUR or USD. The screen is kept
-  minimal: card count and per-site values, search, status tabs, **sort** (recently / oldest added, price high / low, release date
+  minimal: card count and per-site values, search, status tabs (web; hidden on iOS for now), **sort** (recently / oldest added, price high / low, release date
   newest / oldest, name; remembered), **Top 10 ›**, **Movers ›**. Tapping a card opens its sheet: store prices
   with **Go ↗** links, the Card Kingdom buylist, finish, condition, copies, statuses, asking prices and the
   **price history**. Exports, import, backup and price
-  refresh live in the **⋯** menu. New scans get the default status/condition from Settings.
+  refresh live in the **⋯** menu (iOS: Import first, then Export, Prices and Backup, each with the date of
+  the last price update / backup). New scans get the default status/condition from Settings.
 - **Prices & totals** — each marketplace in its own currency, never converted or summed across currencies:
   Cardmarket EUR, TCGplayer USD and Card Kingdom USD (retail + buylist), all from the daily MTGJSON extract
   (Scryfall fills in printings the extract lacks). Values follow the selected tab (all / keep / for sale /

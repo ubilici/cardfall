@@ -4,6 +4,22 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.17.1] — 2026-12-06
+
+### Fixed
+- iOS: **Restore backup** did nothing useful: the file picker forgot that it was opened for a backup and read
+  the file as a CSV. A test now runs the whole restore path (back up → file → read → replace / merge).
+- iOS Free scan: a tap picks the card under the finger. When no card contained the tap, the biggest card
+  elsewhere was scanned (often the one above or below); now a tap just off a border still counts, a tap
+  beside every card scans nothing, and a second look around the tap finds the card when many are in view.
+
+### Changed
+- iOS inventory **⋯** menu: Import first, then Export, Prices and Backup; one label style ("Import CSV…",
+  "Export Moxfield CSV…", "Refresh prices", "Restore backup…"). The Prices section shows the date of the last
+  price update like Backup does.
+- iOS inventory: the All / Keep / For sale tabs are hidden for now; the list and totals cover every copy.
+- iOS Settings: Mox at the end is 25 % smaller.
+
 ## [0.17.0] — 2026-12-06
 
 ### Added
