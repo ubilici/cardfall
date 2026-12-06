@@ -1,9 +1,10 @@
 import { Camera } from '../camera';
 import { playTier, unlockAudio, type PriceTier } from '../sound';
-import { CONDITIONS, STATUS_LABEL, STATUSES, type Condition, type CopyStatus } from '../inventory';
-import { saveSettings, type ScanMode, type Sensitivity, type Settings } from '../store';
+import { CONDITIONS, SITES, STATUS_LABEL, STATUSES, type Condition, type CopyStatus } from '../inventory';
+import { priceSites, saveSettings, type ScanMode, type Sensitivity, type Settings } from '../store';
 import { priceMeta, refreshInventoryPrices, reloadPriceMeta, type PriceMeta } from '../prices';
 import { creditLine } from './credit';
+import { siteMark } from './sites';
 import { h } from './dom';
 
 export class SettingsView {
@@ -105,6 +106,8 @@ export class SettingsView {
         h('input', { type: 'checkbox', checked: s.detectFoil, onchange: (e: Event) => update({ detectFoil: (e.target as HTMLInputElement).checked }) }),
         'Detect foil from the ★ next to the set code (off = always non-foil)',
       ),
+      h('h3', {}, 'Price sources'),
+      ...this.priceSources(s, update),
       h('h3', {}, 'Sound'),
       h(
         'label',
@@ -247,6 +250,35 @@ export class SettingsView {
         s.advanced ? h('div', { class: 'build' }, `build ${__APP_VERSION__}`) : '',
       ),
     );
+  }
+
+  /** One switch per store: which prices are shown, counted in the totals and used for the sound. At least one stays on. */
+  private priceSources(s: Settings, update: (patch: Partial<Settings>) => void): HTMLElement[] {
+    const on = priceSites(s);
+    return [
+      ...SITES.map(({ id, name, currency }) => {
+        const checked = on.includes(id);
+        return h(
+          'label',
+          { class: 'check switch-row site-switch' },
+          h('span', { class: 'switch-text' }, h('b', {}, siteMark(id), ' ', name), h('span', { class: 'muted small' }, `${currency} prices`)),
+          h('input', {
+            type: 'checkbox',
+            class: 'switch',
+            'data-site': id,
+            checked,
+            // The last store that is on cannot be switched off.
+            disabled: checked && on.length === 1,
+            onchange: (e: Event) => {
+              const want = (e.target as HTMLInputElement).checked;
+              update({ sites: SITES.map((x) => x.id).filter((x) => (x === id ? want : on.includes(x))) });
+              this.show();
+            },
+          }),
+        );
+      }),
+      h('p', { class: 'muted small' }, 'Stores whose prices are shown in the review and the inventory, counted in the totals and used for the price sound. Movers and the 7-day change need TCGplayer.'),
+    ];
   }
 
   /** Advanced → Price data: which MTGJSON extract is in use, and a manual update. */

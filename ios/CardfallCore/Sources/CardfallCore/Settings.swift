@@ -56,6 +56,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var sound: Bool = true
     /// 0–1
     public var volume: Double = 0.8
+    /// Stores whose prices are shown, counted in totals and used for the price sound. Read through `priceSites`.
+    public var sites: [Site] = Site.allCases
     // iOS only
     public var lens: LensChoice = .auto
     /// Locks focus and exposure once calibrated (the stand never moves; avoids hunting on every drop).
@@ -67,8 +69,14 @@ public struct Settings: Codable, Equatable, Sendable {
 
     public init() {}
 
+    /// The enabled price stores in display order; all of them if the setting is empty.
+    public var priceSites: [Site] {
+        let on = Site.allCases.filter { sites.contains($0) }
+        return on.isEmpty ? Site.allCases : on
+    }
+
     enum CodingKeys: String, CodingKey {
-        case scanMode, resolution, sensitivity, stableMs, reviewMs, showDebug, advanced, defaultStatus, defaultCondition, detectFoil, sound, volume
+        case scanMode, resolution, sensitivity, stableMs, reviewMs, showDebug, advanced, defaultStatus, defaultCondition, detectFoil, sound, volume, sites
         case lens, lockFocus, haptics, torchLevel, inventorySort
     }
 
@@ -89,6 +97,7 @@ public struct Settings: Codable, Equatable, Sendable {
         detectFoil = v(.detectFoil, d.detectFoil)
         sound = v(.sound, d.sound)
         volume = v(.volume, d.volume)
+        sites = v(.sites, d.sites)
         lens = v(.lens, d.lens)
         lockFocus = v(.lockFocus, d.lockFocus)
         haptics = v(.haptics, d.haptics)

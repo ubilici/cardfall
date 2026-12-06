@@ -101,10 +101,11 @@ site's `ios/` page as an ad hoc build (TestFlight is paused). Backups move betwe
 - **Snapshot & review** — flash, shutter blades and click; the card pops in large, foils get an animated
   holographic shimmer. Prices: Cardmarket (EUR), TCGplayer (USD) and Card Kingdom (USD), each with a short
   store mark (**CM**, **TCG**, **CK**) and a **Go ↗** button that opens the card's own page on that store
-  (same printing and finish; a name search when the exact page is unknown). A ~1.5 s progress bar runs; **tap to pause and edit** set code, number and finish (re-fetches
+  (same printing and finish; a name search when the exact page is unknown); stores switched off under
+  *Settings → Price sources* are left out. A ~1.5 s progress bar runs; **tap to pause and edit** set code, number and finish (re-fetches
   and replays the sound immediately). **From The List?** switches to the Scryfall `plst` printing and back.
 - **Price sounds** — synthesised with Web Audio (no audio files). TCGplayer USD (foil price for foils), else
-  Cardmarket EUR, used as-is: `< 1` coin clink, `1–10` cash register, `> 10` jackpot with sparkles, no price
+  Cardmarket EUR, else Card Kingdom USD — only the enabled price sources — used as-is: `< 1` coin clink, `1–10` cash register, `> 10` jackpot with sparkles, no price
   → neutral blip, failed read → soft "nope". Mute, volume and a preview are in Settings.
 - **Fly to inventory** — the card shrinks into the counter, which counts up with the per-site totals.
   **Undo** removes the last card; any scan can also be undone from the scan log.
@@ -118,12 +119,18 @@ site's `ios/` page as an ad hoc build (TestFlight is paused). Backups move betwe
 
 - **Inventory** (tap the card counter) — one entry per printing × finish × condition; each copy has its own
   status (*Keep* / *For sale* / *In deck*) and an optional asking price in EUR or USD. The screen is kept
-  minimal: card count and per-site values, search, status tabs (web; hidden on iOS for now), **sort** (recently / oldest added, price high / low, release date
+  minimal: card count and per-store values, search, status tabs (web; hidden on iOS for now), **sort** (recently / oldest added, price high / low, release date
   newest / oldest, name; remembered), **Top 10 ›**, **Movers ›**. Tapping a card opens its sheet: store prices
   with **Go ↗** links, the Card Kingdom buylist, finish, condition, copies, statuses, asking prices and the
   **price history**. Exports, import, backup and price
   refresh live in the **⋯** menu (iOS: Import first, then Export, Prices and Backup, each with the date of
   the last price update / backup). New scans get the default status/condition from Settings.
+- **Price sources** (Settings → Price sources) — one switch per store: Cardmarket, TCGplayer, Card Kingdom (all
+  on by default, at least one stays on). A store that is off disappears from the review, the counter, the
+  inventory totals, the card sheet, Top 10, the price history and the for-sale CSV, and is not used for the price
+  sound or the list's headline price (TCGplayer, else Cardmarket, else Card Kingdom). Movers and the 7-day change
+  are TCGplayer numbers and show only while TCGplayer is on. Its prices are still kept, so switching a store back
+  on shows them right away.
 - **Prices & totals** — each marketplace in its own currency, never converted or summed across currencies:
   Cardmarket EUR, TCGplayer USD and Card Kingdom USD (retail + buylist), all from the daily MTGJSON extract
   (Scryfall fills in printings the extract lacks). Values follow the selected tab (all / keep / for sale /
@@ -198,6 +205,11 @@ offline mode, store links, price history and movers (price files mocked). `@play
   and, on `main`, an ad hoc build for the install page `<site>/ios/` once the App Store Connect secrets exist
   (TestFlight upload paused; repository variable `IOS_TESTFLIGHT=true` turns it back on) (see [ios/README.md](ios/README.md)). The Deploy workflow runs again after each iOS run on
   `main` to put the newest ad hoc build on the page.
+- **Vision replay** (`.github/workflows/vision-replay.yml`) — Tesseract vs Apple Vision on the replay fixtures in
+  `tuning/` (see *Replay tool* below).
+- **iOS screenshots** (`.github/workflows/ios-screenshots.yml`) — runs the iOS app with `-demo` on a simulator and
+  keeps the screens as an artifact. **TestFlight status** (`.github/workflows/testflight-status.yml`) prints the
+  state of the latest builds (states and counts only).
 - **Release** (`.github/workflows/release.yml`) — on every push to `main`, creates the GitHub release and tag for
   the version in `package.json` (notes from [CHANGELOG.md](CHANGELOG.md)) if it does not exist yet. Run it
   manually with *backfill* to release the historical versions (GitHub releases start at 0.5.0; earlier
@@ -227,14 +239,18 @@ run summary (`scripts/replay-compare.mjs`).
 | `src/main.ts` | App wiring: camera, motion → capture → recognition → review → inventory |
 | `src/camera.ts`, `src/motion.ts` | Camera stream, frame grabbing, motion detector |
 | `src/geometry.ts`, `src/imageproc.ts`, `src/cornerDetect.ts` | Homography, warping, quality metrics, Auto corner detection |
+| `src/cardFinder.ts` | Free scan: finds the card under the tap and picks its title side |
 | `src/ocr.ts`, `src/parse.ts`, `src/recognize.ts` | Tesseract, collector-line parser, recognition pipeline |
+| `src/separator.ts`, `src/namecheck.ts` | Foil check (★ / • glyph templates), title vs card name check |
 | `src/scryfall.ts`, `src/prices.ts` | Scryfall client, daily price extract + history, inventory price refresh |
 | `src/inventory.ts`, `src/csv.ts`, `src/importer.ts`, `src/backup.ts` | Inventory model/store, CSV export/import, backup |
 | `src/session.ts`, `src/sound.ts`, `src/store.ts` | Scan log + debug export, Web Audio sounds, settings/calibration storage |
-| `src/ui/*` | Calibration, review, inventory (price chart, store marks), scan log, settings, effects |
+| `src/ui/*` | Start screen, calibration, review, inventory (price chart, store marks), scan log, settings, effects |
 | `src/replay.ts`, `replay.html`, `scripts/replay.mjs` | Replay tool |
 | `scripts/replay-compare.mjs`, `scripts/strip-export.mjs`, `tuning/` | Tesseract vs Vision comparison, replay fixtures |
 | `scripts/fetch-prices.mjs`, `scripts/lib/mtgjson-prices.mjs` | Daily prices and 90-day history from MTGJSON |
+| `scripts/ios-install-page.mjs` | Ad hoc install page of the iOS app (`ios/` on the site) |
+| `scripts/changelog.mjs`, `scripts/release.mjs` | Release notes from `CHANGELOG.md`, GitHub releases |
 | `public/sw.js` | Service worker |
 | `ios/` | Native iOS app: `CardfallCore` Swift package (logic ported from `src/`), SwiftUI app, XcodeGen spec |
 

@@ -45,6 +45,8 @@ final class ReviewModel: ObservableObject, Identifiable {
     private let client: ScryfallClient
     private let ckPrices: DailyPrices
     private let sound: SoundPlayer
+    /// Stores whose prices are shown and used for the sound (Settings → Price sources).
+    let sites: [Site]
     private var lastSound = ""
     private var timerGen = 0
     private var lookupGen = 0
@@ -54,7 +56,8 @@ final class ReviewModel: ObservableObject, Identifiable {
     var onInteract: (Bool) -> Void = { _ in }
     var onFinish: (Result) -> Void = { _ in }
 
-    init(entry: ScanEntry, rec: Recognition, thumb: Data, duration: Double, client: ScryfallClient, ck: DailyPrices, sound: SoundPlayer) {
+    init(entry: ScanEntry, rec: Recognition, thumb: Data, duration: Double, client: ScryfallClient, ck: DailyPrices, sound: SoundPlayer,
+         sites: [Site] = Site.allCases) {
         self.entry = entry
         self.rec = rec
         self.thumb = thumb
@@ -62,6 +65,7 @@ final class ReviewModel: ObservableObject, Identifiable {
         self.client = client
         ckPrices = ck
         self.sound = sound
+        self.sites = sites
         card = rec.card
         finish = rec.finish
         picking = rec.status == .choose
@@ -186,7 +190,18 @@ final class ReviewModel: ObservableObject, Identifiable {
         let key = "\(c.id)|\(finish.rawValue)"
         guard key != lastSound else { return }
         lastSound = key
-        if sound.playPrice(c, finish) == .jackpot { sparkleCount += 1 }
+        let f = finish
+        if soundPrice(c, f, sites: sites) != nil || !sites.contains(.cardkingdom) {
+            if sound.playPrice(c, f, sites: sites) == .jackpot { sparkleCount += 1 }
+            return
+        }
+        // Only Card Kingdom can give the price: wait for the card's row in the daily extract.
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let v = await self.ckPrices.prices(c.id, f)
+            guard self.lastSound == key, !self.done else { return }
+            if self.sound.playPrice(c, f, sites: self.sites, ck: v.cardkingdom) == .jackpot { self.sparkleCount += 1 }
+        }
     }
 
     // MARK: Editing

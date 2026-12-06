@@ -1,7 +1,7 @@
 import './style.css';
 import { Camera, DEFAULT_ZOOM, FrameGrabber } from './camera';
 import { MotionDetector, type MotionState } from './motion';
-import { addCopy, allItems, findCopy, formatMoney, loadInventory, onInventoryChange, removeCopy, totals } from './inventory';
+import { addCopy, allItems, findCopy, formatMoney, loadInventory, onInventoryChange, removeCopy, totals, type Site } from './inventory';
 import { initOcr } from './ocr';
 import { requestPersistence } from './backup';
 import { refreshInventoryPrices } from './prices';
@@ -11,7 +11,7 @@ import { knownSetCodes } from './scryfall';
 import { findCardQuad, geometryForCorners, pickTitleSide } from './cardFinder';
 import type { Point } from './geometry';
 import { addEntry, allEntries, entryFromRecognition, loadSession, removeEntry, setExportContext, updateEntry, type ScanEntry } from './session';
-import { aspectMismatch, loadCalibration, loadSettings, saveCalibration, type Calibration } from './store';
+import { aspectMismatch, loadCalibration, loadSettings, priceSites, saveCalibration, type Calibration } from './store';
 import { CalibrationView } from './ui/calibrate';
 import { creditLine } from './ui/credit';
 import { detectDevice, gateFor, isStandalone, showGate, topInset } from './ui/gate';
@@ -53,6 +53,7 @@ review.showDebug = settings.advanced && settings.showDebug;
 const logView = new LogView(() => closePanel());
 const settingsView = new SettingsView(settings, camera, onSettingsChange, () => closePanel(), () => openPanel(logView));
 const inventoryView = new InventoryView(() => closePanel());
+review.sites = inventoryView.sites = priceSites(settings);
 document.getElementById('app')!.append(calibView.el, review.el, logView.el, settingsView.el, inventoryView.el);
 
 let ocrStatus = '';
@@ -101,7 +102,9 @@ function updateCounter() {
   const n = items.reduce((sum, i) => sum + i.copies.length, 0);
   tickNumber(countEl, shownCount, n, (v) => `${Math.round(v)} card${Math.round(v) === 1 ? '' : 's'}`);
   shownCount = n;
-  for (const t of totals(items)) {
+  const sites = priceSites(settings);
+  for (const [site, el] of Object.entries(totalEls) as [Site, HTMLElement][]) el.hidden = !sites.includes(site);
+  for (const t of totals(items, sites)) {
     const el = totalEls[t.site];
     const prefix = t.site === 'cardkingdom' ? 'CK ' : '';
     tickNumber(el, shownTotals[t.site], t.total, (v) => prefix + formatMoney(v, t.currency));
@@ -420,6 +423,8 @@ async function onSettingsChange(s: typeof settings, cameraChanged: boolean) {
   calibView.advanced = s.advanced;
   if (!s.advanced) qualityEl.replaceChildren();
   configureSound({ enabled: s.sound, volume: s.volume });
+  review.sites = inventoryView.sites = priceSites(s);
+  updateCounter();
   if (cameraChanged) {
     await startCamera();
     settingsView.show();

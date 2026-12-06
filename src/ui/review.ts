@@ -6,9 +6,9 @@ import { finishFor } from '../recognize';
 import { cardBySetNumber, cardImage, pricesFor, type Finish, type ScryCard } from '../scryfall';
 import { cardSummary, type ScanEntry } from '../session';
 import { priceRow, rowPrices, searchLink } from '../prices';
-import type { DailyPrice } from '../inventory';
+import { ALL_SITES, type DailyPrice, type Site } from '../inventory';
 import { priceLine } from './sites';
-import { playFail, playForCard } from '../sound';
+import { playFail, playForCard, soundPrice } from '../sound';
 import { sparkleBurst } from './fx';
 import { h } from './dom';
 
@@ -48,6 +48,8 @@ export class ReviewView {
   private raf = 0;
 
   showDebug = true;
+  /** Stores whose prices are shown and used for the sound (Settings → Price sources). */
+  sites: Site[] = [...ALL_SITES];
   /** Called when the user starts interacting (edit panel / picker): motion detection should pause. */
   onInteract: (active: boolean) => void = () => {};
 
@@ -249,9 +251,13 @@ export class ReviewView {
                 'div',
                 { class: 'price-lines' },
                 // The daily extract (same source as the inventory and the history) once loaded; Scryfall until then.
-                priceLine('cardmarket', this.daily(c!)?.cardmarket ?? num(prices.eur), c!.purchase_uris?.cardmarket ?? searchLink('cardmarket', c!.name)),
-                priceLine('tcgplayer', this.daily(c!)?.tcgplayer ?? num(prices.usd), c!.purchase_uris?.tcgplayer ?? searchLink('tcgplayer', c!.name)),
-                this.ckLine(c!),
+                this.sites.includes('cardmarket')
+                  ? priceLine('cardmarket', this.daily(c!)?.cardmarket ?? num(prices.eur), c!.purchase_uris?.cardmarket ?? searchLink('cardmarket', c!.name))
+                  : null,
+                this.sites.includes('tcgplayer')
+                  ? priceLine('tcgplayer', this.daily(c!)?.tcgplayer ?? num(prices.usd), c!.purchase_uris?.tcgplayer ?? searchLink('tcgplayer', c!.name))
+                  : null,
+                this.sites.includes('cardkingdom') ? this.ckLine(c!) : null,
               )
             : null,
           this.asking === 'name' && !this.editing ? this.nameQuestion() : null,
@@ -269,13 +275,23 @@ export class ReviewView {
     const key = `${this.card.id}|${this.finish}`;
     if (key === this.lastSound) return;
     this.lastSound = key;
-    const tier = playForCard(this.card, this.finish);
-    if (tier === 'jackpot') {
-      requestAnimationFrame(() => {
-        const img = this.el.querySelector('.card-img img');
-        if (img) sparkleBurst(img.getBoundingClientRect());
-      });
-    }
+    const card = this.card;
+    const finish = this.finish;
+    const play = (ck: number | null | undefined) => {
+      const tier = playForCard(card, finish, this.sites, ck);
+      if (tier === 'jackpot') {
+        requestAnimationFrame(() => {
+          const img = this.el.querySelector('.card-img img');
+          if (img) sparkleBurst(img.getBoundingClientRect());
+        });
+      }
+    };
+    const cached = this.dailyCache.get(key);
+    if (cached || soundPrice(card, finish, this.sites) || !this.sites.includes('cardkingdom')) return play(cached?.cardkingdom);
+    // Only Card Kingdom can give the price: wait for the card's daily row (one small shard, cached afterwards).
+    void priceRow(card.id).then((row) => {
+      if (this.lastSound === key && this.isOpen) play(rowPrices(row, finish).cardkingdom);
+    });
   }
 
   /** The card's prices in the daily MTGJSON extract; loads lazily, re-renders when they arrive. */

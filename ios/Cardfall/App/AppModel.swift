@@ -68,8 +68,6 @@ final class AppModel: ObservableObject {
     @Published var torchPanel = false
     /// The daily price extract the app uses (MTGJSON date, publish time); nil until loaded.
     @Published private(set) var priceMeta: DailyPrices.Meta?
-    /// When the price data was last checked by the user (Settings → Advanced → Prices → Update).
-    @Published private(set) var pricesCheckedAt: Date?
     @Published private(set) var updatingPrices = false
     private var foundTask: Task<Void, Never>?
 
@@ -450,7 +448,8 @@ final class AppModel: ObservableObject {
     private func pumpReview() {
         guard review == nil, !reviewQueue.isEmpty else { return }
         let (entry, rec, thumb) = reviewQueue.removeFirst()
-        let r = ReviewModel(entry: entry, rec: rec, thumb: thumb, duration: Double(settings.reviewMs) / 1000, client: scryfall, ck: daily, sound: sound)
+        let r = ReviewModel(entry: entry, rec: rec, thumb: thumb, duration: Double(settings.reviewMs) / 1000, client: scryfall, ck: daily, sound: sound,
+                            sites: settings.priceSites)
         r.onInteract = { [weak self] _ in self?.updateActive() }
         r.onFinish = { [weak self] res in self?.reviewFinished(res) }
         review = r
@@ -567,7 +566,6 @@ final class AppModel: ObservableObject {
         if let m = await daily.reload() {
             priceMeta = m
             let n = await inventory.refreshPrices(client: scryfall, daily: daily, force: true)
-            pricesCheckedAt = Date()
             message = n > 0 ? "Prices of \(m.date) applied to \(n) printing\(n == 1 ? "" : "s")" : "Prices of \(m.date) loaded"
         } else {
             message = "Could not reach the price server — try again later."

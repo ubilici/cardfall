@@ -3,7 +3,7 @@
 //   page (HTML)          network-first (3 s), fallback cache  → new deploys arrive immediately
 //   assets/*  (hashed)   cache-first                          → file names change with content
 //   tesseract/<ver>/*    cache-first                          → version is in the path
-//   prices/ck/*          network-first, fallback cache        → daily data
+//   prices/*             network-first, fallback cache        → daily data (v2, hist, ck)
 //   icons, manifest      stale-while-revalidate
 //   everything else      straight to the network (Scryfall API, card images)
 

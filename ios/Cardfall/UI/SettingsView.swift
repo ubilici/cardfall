@@ -52,6 +52,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("The camera is off while this screen is open. Tap the torch button on the scanner to switch it on; hold it to set the brightness.")
                 }
+                PriceSourcesSection()
                 Section {
                     Toggle("Price sounds", isOn: $app.settings.sound)
                     VStack(alignment: .leading, spacing: 6) {
@@ -229,6 +230,30 @@ private struct SoundPreviews: View {
     }
 }
 
+/// Settings → Price sources: one switch per store. Off = its prices are hidden, left out of the totals and not used
+/// for the price sound. The last store that is on cannot be switched off.
+private struct PriceSourcesSection: View {
+    @EnvironmentObject var app: AppModel
+
+    var body: some View {
+        let on = app.settings.priceSites
+        Section {
+            ForEach(Site.allCases, id: \.self) { site in
+                Toggle(isOn: Binding(get: { on.contains(site) }, set: { want in
+                    app.settings.sites = Site.allCases.filter { $0 == site ? want : on.contains($0) }
+                })) {
+                    RowText(site.name, "\(site.currency.rawValue) prices")
+                }
+                .disabled(on == [site])
+            }
+        } header: {
+            SectionTitle("Price sources", "storefront")
+        } footer: {
+            Text("Stores whose prices are shown in the review and the inventory, counted in the totals and used for the price sound. Movers and the 7-day change need TCGplayer.")
+        }
+    }
+}
+
 /// Settings → Advanced → Price data: which MTGJSON extract is in use, and a manual update.
 private struct PriceDataSection: View {
     @EnvironmentObject var app: AppModel
@@ -243,11 +268,6 @@ private struct PriceDataSection: View {
             }
             if let n = app.priceMeta?.count {
                 LabeledContent("Printings", value: n.formatted())
-            }
-            if let c = app.pricesCheckedAt {
-                LabeledContent("Last update") {
-                    Text(c, style: .time).foregroundStyle(Theme.muted)
-                }
             }
             Button {
                 Task { await app.updatePrices() }

@@ -1,5 +1,5 @@
 import type { CardRect, Point, Quad } from './geometry';
-import type { Condition, CopyStatus } from './inventory';
+import type { Condition, CopyStatus, Site } from './inventory';
 
 // ---------- Settings ---------------------------------------------------------------------
 
@@ -30,7 +30,12 @@ export interface Settings {
   sound: boolean;
   /** 0–1 */
   volume: number;
+  /** Stores whose prices are shown, counted in totals and used for the price sound (at least one). */
+  sites: Site[];
 }
+
+/** Same order as `SITES` in inventory.ts (kept here so this module stays free of runtime imports). */
+const ALL_SITES: Site[] = ['cardmarket', 'tcgplayer', 'cardkingdom'];
 
 const SETTINGS_KEY = 'cardfall.settings.v1';
 
@@ -47,7 +52,14 @@ export const DEFAULT_SETTINGS: Settings = {
   detectFoil: true,
   sound: true,
   volume: 0.8,
+  sites: [...ALL_SITES],
 };
+
+/** The enabled price stores in display order; all of them if the setting is empty or broken. */
+export function priceSites(s: Pick<Settings, 'sites'>): Site[] {
+  const on = ALL_SITES.filter((x) => Array.isArray(s.sites) && s.sites.includes(x));
+  return on.length ? on : [...ALL_SITES];
+}
 
 export function loadSettings(): Settings {
   try {

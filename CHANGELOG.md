@@ -4,6 +4,23 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.20.0] — 2026-12-06
+
+### Added
+- **Settings → Price sources** (web and iOS): one switch per store — Cardmarket, TCGplayer, Card Kingdom (all on
+  by default; the last one that is on cannot be switched off). A store that is off is left out of the review, the
+  counter, the inventory totals, the card sheet, Top 10, the price history and the for-sale CSV, and is not used
+  for the price sound or the list's headline price. Movers and the 7-day change (TCGplayer numbers) show only while
+  TCGplayer is on. The choice travels with backups.
+
+### Changed
+- The headline price (list rows, price sort, price sound) falls back to Card Kingdom when a printing has no
+  TCGplayer or Cardmarket price, instead of showing none.
+- iOS Settings → Price data: the "Last update" row is gone (MTGJSON date, published time and printings stay).
+- README: price sources, code map (card finder, foil and name checks, install page and release scripts) and the
+  iOS screenshots / TestFlight status / Vision replay workflows.
+- `.gitignore`: signing keys, provisioning profiles, `.env` files and raw debug exports are never committed.
+
 ## [0.19.0] — 2026-12-06
 
 ### Added

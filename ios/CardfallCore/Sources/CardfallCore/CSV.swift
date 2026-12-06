@@ -66,8 +66,10 @@ public func collectionCsv(_ items: [InventoryItem], _ format: CsvFormat, filter:
     }
 }
 
-/// For-sale list: one row per asking price, with each market's NM price for reference.
-public func forSaleCsv(_ items: [InventoryItem]) -> String {
+/// For-sale list: one row per asking price, with each enabled market's NM price for reference.
+public func forSaleCsv(_ items: [InventoryItem], sites: [Site] = Site.allCases) -> String {
+    let markets = Site.allCases.filter { sites.contains($0) }
+    let ck = sites.contains(.cardkingdom)
     var rows: [[String]] = []
     for i in items {
         var order: [String] = []
@@ -82,18 +84,19 @@ public func forSaleCsv(_ items: [InventoryItem]) -> String {
         }
         for k in order {
             let g = groups[k]!
-            rows.append(
-                [String(g.qty), i.name, i.set.uppercased(), i.setName, i.number, i.finish.rawValue, i.condition.rawValue, money(g.price),
-                 g.price != nil ? (g.currency ?? .EUR).rawValue : ""]
-                    + Site.allCases.map { money(i.prices[$0]) } + [money(i.ckBuylist), i.scryfallId]
-            )
+            var row: [String] = [String(g.qty), i.name, i.set.uppercased(), i.setName, i.number, i.finish.rawValue, i.condition.rawValue,
+                                 money(g.price), g.price != nil ? (g.currency ?? .EUR).rawValue : ""]
+            row += markets.map { money(i.prices[$0]) }
+            if ck { row.append(money(i.ckBuylist)) }
+            row.append(i.scryfallId)
+            rows.append(row)
         }
     }
-    return toCsv(
-        ["Quantity", "Name", "Set", "Set Name", "Collector Number", "Finish", "Condition", "Asking Price", "Asking Currency", "Cardmarket EUR",
-         "TCGplayer USD", "Card Kingdom USD", "Card Kingdom Buylist USD", "Scryfall ID"],
-        rows
-    )
+    var header: [String] = ["Quantity", "Name", "Set", "Set Name", "Collector Number", "Finish", "Condition", "Asking Price", "Asking Currency"]
+    header += markets.map { "\($0.name) \($0.currency.rawValue)" }
+    if ck { header.append("Card Kingdom Buylist USD") }
+    header.append("Scryfall ID")
+    return toCsv(header, rows)
 }
 
 // MARK: - Import

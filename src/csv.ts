@@ -2,7 +2,7 @@
 // Column names follow each site's own export format so their importers recognise them.
 
 import type { Condition, Currency, InventoryItem } from './inventory';
-import { SITES } from './inventory';
+import { ALL_SITES, SITES, type Site } from './inventory';
 
 export type CsvFormat = 'moxfield' | 'archidekt' | 'manabox';
 
@@ -93,8 +93,10 @@ export function collectionCsv(items: InventoryItem[], format: CsvFormat, filter:
   }
 }
 
-/** For-sale list: one row per asking price, with each market's NM price for reference. */
-export function forSaleCsv(items: InventoryItem[]): string {
+/** For-sale list: one row per asking price, with each enabled market's NM price for reference. */
+export function forSaleCsv(items: InventoryItem[], sites: readonly Site[] = ALL_SITES): string {
+  const markets = SITES.filter((s) => sites.includes(s.id));
+  const ck = sites.includes('cardkingdom');
   const rows: unknown[][] = [];
   for (const i of items) {
     const groups = new Map<string, { qty: number; price?: number; currency?: Currency }>();
@@ -116,8 +118,8 @@ export function forSaleCsv(items: InventoryItem[]): string {
         i.condition,
         g.price?.toFixed(2) ?? '',
         g.price != null ? g.currency ?? 'EUR' : '',
-        ...SITES.map((s) => i.prices[s.id]?.toFixed(2) ?? ''),
-        i.ckBuylist?.toFixed(2) ?? '',
+        ...markets.map((s) => i.prices[s.id]?.toFixed(2) ?? ''),
+        ...(ck ? [i.ckBuylist?.toFixed(2) ?? ''] : []),
         i.scryfallId,
       ]);
     }
@@ -133,10 +135,8 @@ export function forSaleCsv(items: InventoryItem[]): string {
       'Condition',
       'Asking Price',
       'Asking Currency',
-      'Cardmarket EUR',
-      'TCGplayer USD',
-      'Card Kingdom USD',
-      'Card Kingdom Buylist USD',
+      ...markets.map((s) => `${s.name} ${s.currency}`),
+      ...(ck ? ['Card Kingdom Buylist USD'] : []),
       'Scryfall ID',
     ],
     rows,

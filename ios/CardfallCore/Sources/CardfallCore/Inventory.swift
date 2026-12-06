@@ -32,6 +32,19 @@ public enum Site: String, Codable, CaseIterable, Sendable {
     }
 
     public var currency: Currency { self == .cardmarket ? .EUR : .USD }
+
+    /// Order in which a single headline price is picked (list rows, price sort, price sound).
+    public static let headlineOrder: [Site] = [.tcgplayer, .cardmarket, .cardkingdom]
+}
+
+public extension SitePrices {
+    /// The first price of the enabled stores in headline order (TCGplayer, Cardmarket, Card Kingdom).
+    func headline(_ sites: [Site] = Site.allCases) -> (site: Site, value: Double, currency: Currency)? {
+        for s in Site.headlineOrder where sites.contains(s) {
+            if let p = self[s] { return (s, p, s.currency) }
+        }
+        return nil
+    }
 }
 
 public struct Copy: Codable, Equatable, Identifiable, Sendable {
@@ -178,11 +191,9 @@ public struct InventoryItem: Codable, Equatable, Identifiable, Sendable {
 
     public func statusCount(_ s: CopyStatus) -> Int { copies.filter { $0.status == s }.count }
 
-    /// Headline price (TCGplayer USD, else Cardmarket EUR), as shown in the list.
-    public var headlinePrice: (value: Double, currency: Currency)? {
-        if let p = prices.tcgplayer { return (p, .USD) }
-        if let p = prices.cardmarket { return (p, .EUR) }
-        return nil
+    /// Headline price as shown in the list: TCGplayer, else Cardmarket, else Card Kingdom (enabled stores only).
+    public func headlinePrice(_ sites: [Site] = Site.allCases) -> (value: Double, currency: Currency)? {
+        prices.headline(sites).map { ($0.value, $0.currency) }
     }
 }
 
@@ -508,8 +519,9 @@ func lastAdded(_ i: InventoryItem) -> String {
     i.copies.reduce(i.addedAt) { m, c in ISO_PREFIX.test(c.addedAt) && c.addedAt > m ? c.addedAt : m }
 }
 
-/// Sorted copy of `list`. Items without a price or release date go last either way; ties by name.
-public func sortItems(_ list: [InventoryItem], _ key: SortKey) -> [InventoryItem] {
+/// Sorted copy of `list`. Items without a price or release date go last either way; ties by name. Price sorts use
+/// the headline price of the enabled stores, as shown in the list.
+public func sortItems(_ list: [InventoryItem], _ key: SortKey, sites: [Site] = Site.allCases) -> [InventoryItem] {
     func byName(_ a: InventoryItem, _ b: InventoryItem) -> Int {
         let n = a.name.localizedCompare(b.name)
         if n != .orderedSame { return n == .orderedAscending ? -1 : 1 }
@@ -527,7 +539,7 @@ public func sortItems(_ list: [InventoryItem], _ key: SortKey) -> [InventoryItem
             return c != 0 ? c : byName(a, b)
         }
     }
-    let headline = { (i: InventoryItem) -> Double? in i.prices.tcgplayer ?? i.prices.cardmarket }
+    let headline = { (i: InventoryItem) -> Double? in i.prices.headline(sites)?.value }
     let f: (InventoryItem, InventoryItem) -> Int
     switch key {
     case .addedDesc: f = { a, b in let c = cmp(lastAdded(b), lastAdded(a)); return c != 0 ? c : byName(a, b) }
@@ -612,9 +624,9 @@ public struct SiteTotals: Sendable {
     }
 }
 
-/// Totals per site in that site's own currency — never summed across currencies.
-public func totals(_ list: [InventoryItem]) -> [SiteTotals] {
-    Site.allCases.map { site in
+/// Totals per enabled site in that site's own currency — never summed across currencies.
+public func totals(_ list: [InventoryItem], sites: [Site] = Site.allCases) -> [SiteTotals] {
+    Site.allCases.filter { sites.contains($0) }.map { site in
         var t = SiteTotals(site: site, currency: site.currency)
         var priced: [(item: InventoryItem, price: Double)] = []
         for item in list {

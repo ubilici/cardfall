@@ -4,6 +4,7 @@
 //   TCGplayer USD (foil price for foils) → else Cardmarket EUR → else neutral blip.
 //   < 1 → coin clink · 1–10 → cash register · > 10 → jackpot
 
+import type { Site } from './inventory';
 import type { Finish, ScryCard } from './scryfall';
 
 let ctx: AudioContext | null = null;
@@ -43,12 +44,22 @@ function ready(): AudioContext | null {
 }
 
 /** Price that drives the sound, with its currency (for display/debug). */
-export function soundPrice(card: ScryCard, finish: Finish): { value: number; currency: 'USD' | 'EUR' } | null {
+/**
+ * The price that sets the sound: TCGplayer (USD, the finish's own price), else Cardmarket (EUR), else Card Kingdom
+ * (USD, from the daily extract when it is already known) — only stores enabled in Settings → Price sources.
+ */
+export function soundPrice(
+  card: ScryCard,
+  finish: Finish,
+  sites: readonly Site[] = ['cardmarket', 'tcgplayer', 'cardkingdom'],
+  ck?: number | null,
+): { value: number; currency: 'USD' | 'EUR' } | null {
   const p = card.prices;
   const usd = finish === 'foil' ? p.usd_foil : finish === 'etched' ? p.usd_etched : p.usd;
   const eur = finish === 'foil' ? p.eur_foil : finish === 'etched' ? (p.eur_etched ?? null) : p.eur;
-  if (usd != null && usd !== '') return { value: Number(usd), currency: 'USD' };
-  if (eur != null && eur !== '') return { value: Number(eur), currency: 'EUR' };
+  if (sites.includes('tcgplayer') && usd != null && usd !== '') return { value: Number(usd), currency: 'USD' };
+  if (sites.includes('cardmarket') && eur != null && eur !== '') return { value: Number(eur), currency: 'EUR' };
+  if (sites.includes('cardkingdom') && ck != null) return { value: ck, currency: 'USD' };
   return null;
 }
 
@@ -174,8 +185,8 @@ export function playTier(tier: PriceTier) {
   else playBlip(t);
 }
 
-export function playForCard(card: ScryCard, finish: Finish): PriceTier {
-  const tier = priceTier(soundPrice(card, finish)?.value);
+export function playForCard(card: ScryCard, finish: Finish, sites?: readonly Site[], ck?: number | null): PriceTier {
+  const tier = priceTier(soundPrice(card, finish, sites, ck)?.value);
   playTier(tier);
   return tier;
 }

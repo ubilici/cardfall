@@ -66,6 +66,31 @@ final class InventoryTests: XCTestCase {
         XCTAssertTrue(lines[1].contains("2.00,EUR,0.10,0.25,,,sid"))
     }
 
+    func testPriceSources() {
+        let a = makeItem(key: "a", name: "A", copies: makeCopies(.keep), prices: SitePrices(cardmarket: 5, tcgplayer: 1, cardkingdom: 9))
+        XCTAssertEqual(totals([a], sites: [.cardmarket, .cardkingdom]).map(\.site), [.cardmarket, .cardkingdom])
+        XCTAssertEqual(a.headlinePrice()?.value, 1)
+        XCTAssertEqual(a.headlinePrice([.cardkingdom, .cardmarket])?.currency, .EUR)
+        XCTAssertEqual(a.headlinePrice([.cardkingdom])?.value, 9)
+        XCTAssertNil(SitePrices(cardkingdom: 4).headline([.tcgplayer]))
+        let sale = makeItem(copies: makeCopies(.sale), prices: SitePrices(cardmarket: 0.1, tcgplayer: 0.25, cardkingdom: 0.3), ckBuylist: 0.05)
+        let lines = forSaleCsv([sale], sites: [.tcgplayer]).trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "\r\n")
+        XCTAssertEqual(lines[0], "Quantity,Name,Set,Set Name,Collector Number,Finish,Condition,Asking Price,Asking Currency,TCGplayer USD,Scryfall ID")
+        XCTAssertTrue(lines[1].hasSuffix(",,,0.25,sid"))
+        XCTAssertTrue(forSaleCsv([sale]).contains("Cardmarket EUR,TCGplayer USD,Card Kingdom USD,Card Kingdom Buylist USD,Scryfall ID"))
+        var s = Settings()
+        XCTAssertEqual(s.priceSites, Site.allCases)
+        s.sites = [.cardkingdom, .cardmarket]
+        XCTAssertEqual(s.priceSites, [.cardmarket, .cardkingdom])
+        s.sites = []
+        XCTAssertEqual(s.priceSites, Site.allCases)
+        // Round trip, and a web backup's settings carry the choice.
+        let web = try? JSONDecoder().decode(Settings.self, from: Data(#"{"sites":["tcgplayer"]}"#.utf8))
+        XCTAssertEqual(web?.priceSites, [.tcgplayer])
+        let old = try? JSONDecoder().decode(Settings.self, from: Data("{}".utf8))
+        XCTAssertEqual(old?.priceSites, Site.allCases)
+    }
+
     func testMerge() {
         let a = makeItem(key: "a", copies: makeCopies(.keep, .sale))
         let incomingA = makeItem(key: "a", copies: makeCopies(.keep, .sale) + [Copy(id: "x", status: .deck, addedAt: "x")])
@@ -98,7 +123,11 @@ final class InventoryTests: XCTestCase {
         XCTAssertEqual(keys(.addedDesc), "bca")
         XCTAssertEqual(keys(.addedAsc), "acb")
         XCTAssertEqual(keys(.priceDesc), "bac")
-        XCTAssertEqual(keys(.priceAsc), "abc")
+        XCTAssertEqual(keys(.priceAsc), "cab")
+        // Card Kingdom off (Settings → Price sources): Charlie has no price and goes last either way.
+        let noCk = { (k: SortKey) in sortItems([a, b, c], k, sites: [.cardmarket, .tcgplayer]).map(\.key).joined() }
+        XCTAssertEqual(noCk(.priceDesc), "bac")
+        XCTAssertEqual(noCk(.priceAsc), "abc")
         XCTAssertEqual(keys(.releaseDesc), "bac")
         XCTAssertEqual(keys(.releaseAsc), "abc")
         XCTAssertEqual(sortItems([c, a, b], .name).map(\.key), ["a", "b", "c"])

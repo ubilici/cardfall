@@ -68,10 +68,10 @@ final class SoundPlayer: @unchecked Sendable {
         }
     }
 
-    /// Price sound for a card + finish; returns the tier (jackpot gets sparkles in the UI).
+    /// Price sound for a card + finish from the enabled stores; returns the tier (jackpot gets sparkles in the UI).
     @discardableResult
-    func playPrice(_ card: ScryCard, _ finish: Finish) -> PriceTier {
-        let tier = priceTier(soundPrice(card, finish)?.value)
+    func playPrice(_ card: ScryCard, _ finish: Finish, sites: [Site] = Site.allCases, ck: Double? = nil) -> PriceTier {
+        let tier = priceTier(soundPrice(card, finish, sites: sites, ck: ck)?.value)
         play(tier.effect)
         if haptics && tier == .jackpot { DispatchQueue.main.async { self.notify.notificationOccurred(.success) } }
         return tier

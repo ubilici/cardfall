@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { collectionCsv, forSaleCsv, toCsv } from '../src/csv';
-import { matches, sortItems, totals, type InventoryItem } from '../src/inventory';
+import { headlinePrice, matches, sortItems, totals, type InventoryItem } from '../src/inventory';
+import { priceSites } from '../src/store';
 
 const item = (o: Partial<InventoryItem>): InventoryItem => ({
   key: 'k',
@@ -35,6 +36,37 @@ describe('totals', () => {
     expect(ck.total).toBe(70);
     expect(ck.unpriced).toBe(4);
     expect(tcg.top[0].item.name).toBe('Ragavan');
+  });
+});
+
+describe('price sources (Settings → Price sources)', () => {
+  const a = item({ key: 'a', name: 'A', prices: { cardmarket: 5, tcgplayer: 1, cardkingdom: 9 }, copies: copies('keep') });
+  const b = item({ key: 'b', name: 'B', prices: { cardmarket: 2, tcgplayer: null, cardkingdom: 3 }, copies: copies('keep') });
+  it('totals only the enabled stores', () => {
+    expect(totals([a, b], ['cardmarket', 'cardkingdom']).map((t) => t.site)).toEqual(['cardmarket', 'cardkingdom']);
+  });
+  it('picks the headline price from the enabled stores: TCGplayer, Cardmarket, Card Kingdom', () => {
+    expect(headlinePrice(a.prices)).toEqual({ site: 'tcgplayer', value: 1, currency: 'USD' });
+    expect(headlinePrice(b.prices)).toEqual({ site: 'cardmarket', value: 2, currency: 'EUR' });
+    expect(headlinePrice(a.prices, ['cardkingdom', 'cardmarket'])).toEqual({ site: 'cardmarket', value: 5, currency: 'EUR' });
+    expect(headlinePrice(a.prices, ['cardkingdom'])).toEqual({ site: 'cardkingdom', value: 9, currency: 'USD' });
+    expect(headlinePrice({ cardmarket: null, tcgplayer: null, cardkingdom: 4 }, ['tcgplayer'])).toBeNull();
+  });
+  it('sorts by the headline price of the enabled stores', () => {
+    expect(sortItems([a, b], 'price-desc').map((i) => i.key)).toEqual(['b', 'a']); // CM 2 vs TCG 1
+    expect(sortItems([a, b], 'price-desc', ['cardkingdom']).map((i) => i.key)).toEqual(['a', 'b']); // CK 9 vs 3
+  });
+  it('drops disabled stores from the for-sale CSV', () => {
+    const sale = item({ copies: copies('sale'), prices: { cardmarket: 0.1, tcgplayer: 0.25, cardkingdom: 0.3 }, ckBuylist: 0.05 });
+    const [head, row] = forSaleCsv([sale], ['tcgplayer']).trim().split('\r\n');
+    expect(head).toBe('Quantity,Name,Set,Set Name,Collector Number,Finish,Condition,Asking Price,Asking Currency,TCGplayer USD,Scryfall ID');
+    expect(row.endsWith(',,,0.25,sid')).toBe(true);
+    expect(forSaleCsv([sale]).split('\r\n')[0]).toContain('Cardmarket EUR,TCGplayer USD,Card Kingdom USD,Card Kingdom Buylist USD,Scryfall ID');
+  });
+  it('keeps at least one store on', () => {
+    expect(priceSites({ sites: [] })).toEqual(['cardmarket', 'tcgplayer', 'cardkingdom']);
+    expect(priceSites({ sites: ['cardkingdom', 'cardmarket'] })).toEqual(['cardmarket', 'cardkingdom']);
+    expect(priceSites({ sites: 'junk' as never })).toEqual(['cardmarket', 'tcgplayer', 'cardkingdom']);
   });
 });
 
@@ -134,9 +166,13 @@ describe('sortItems', () => {
     expect(keys('added-desc')).toBe('bca');
     expect(keys('added-asc')).toBe('acb');
   });
-  it('sorts by the headline price (TCGplayer, else Cardmarket), unpriced last', () => {
+  it('sorts by the headline price (TCGplayer, else Cardmarket, else Card Kingdom), unpriced last', () => {
     expect(keys('price-desc')).toBe('bac');
-    expect(keys('price-asc')).toBe('abc');
+    expect(keys('price-asc')).toBe('cab');
+    // Card Kingdom off: Charlie has no price and goes last either way.
+    const noCk = (k: Parameters<typeof sortItems>[1]) => sortItems([a, b, c], k, ['cardmarket', 'tcgplayer']).map((i) => i.key).join('');
+    expect(noCk('price-desc')).toBe('bac');
+    expect(noCk('price-asc')).toBe('abc');
   });
   it('sorts by release date, unknown last', () => {
     expect(keys('release-desc')).toBe('bac');

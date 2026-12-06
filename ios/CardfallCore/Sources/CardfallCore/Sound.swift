@@ -1,18 +1,20 @@
 import Foundation
 
 // Price sounds (spec §3): the number is used as-is in its own currency, no conversion.
-//   TCGplayer USD (foil price for foils) → else Cardmarket EUR → else neutral blip.
+//   TCGplayer USD (foil price for foils) → else Cardmarket EUR → else Card Kingdom USD → else neutral blip,
+//   using only the stores enabled in Settings → Price sources.
 //   < 1 → coin clink · 1–10 → cash register · > 10 → jackpot
 // All sounds are synthesised (no audio files): this renders them to PCM samples, the app plays them.
 // Port of src/sound.ts (Web Audio graph → sample-level synthesis).
 
 public enum PriceTier: String, Sendable { case none, coin, cash, jackpot }
 
-/// Price that drives the sound, with its currency.
-public func soundPrice(_ card: ScryCard, _ finish: Finish) -> (value: Double, currency: Currency)? {
+/// Price that drives the sound, with its currency. `ck` is the Card Kingdom price from the daily extract, when known.
+public func soundPrice(_ card: ScryCard, _ finish: Finish, sites: [Site] = Site.allCases, ck: Double? = nil) -> (value: Double, currency: Currency)? {
     let p = card.prices.forFinish(finish)
-    if let usd = p.usd, !usd.isEmpty, let v = Double(usd) { return (v, .USD) }
-    if let eur = p.eur, !eur.isEmpty, let v = Double(eur) { return (v, .EUR) }
+    if sites.contains(.tcgplayer), let usd = p.usd, !usd.isEmpty, let v = Double(usd) { return (v, .USD) }
+    if sites.contains(.cardmarket), let eur = p.eur, !eur.isEmpty, let v = Double(eur) { return (v, .EUR) }
+    if sites.contains(.cardkingdom), let ck { return (ck, .USD) }
     return nil
 }
 

@@ -147,7 +147,13 @@ variables → Actions → Variables).
   condition-based price multipliers, custom sounds, trade list. Which first? (Card Kingdom buylist is done.)
 - [ ] **`Claude-Session:` line in commit messages:** keep it? (Not a credential — only you can open it; asking
   because the repository is public.)
-- **Format:** a short answer is enough ("filters yes, currency converter first, keep the line").
+- [ ] **Ad hoc iOS build on the public site** (found in the review of 2026-12-06): `ios/Cardfall.ipa` on the site
+  and the `ios-adhoc` workflow artifact (downloadable by anyone with a GitHub account, public repository) carry
+  Apple's ad hoc provisioning profile and signing certificate. These hold the **UDIDs of the registered iPhones**,
+  the **Team ID** and the **team name** (for an individual developer account, that is your legal name). Options:
+  (a) keep it, (b) shorten the artifact retention and remove old artifacts, (c) stop publishing the ipa on the
+  site once TestFlight works again. Which one?
+- **Format:** a short answer is enough ("filters yes, currency converter first, keep the line, ipa: b").
 
 ---
 

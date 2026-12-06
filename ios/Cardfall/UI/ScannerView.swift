@@ -198,7 +198,7 @@ private struct BottomBar: View {
 
     var body: some View {
         let items = store.items
-        let t = totals(items)
+        let t = totals(items, sites: app.settings.priceSites)
         HStack(alignment: .center, spacing: 10) {
             Button { app.sheet = .inventory } label: {
                 VStack(alignment: .leading, spacing: 2) {

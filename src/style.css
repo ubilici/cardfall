@@ -1577,6 +1577,20 @@ input.switch:checked {
 input.switch:checked::before {
   transform: translateX(20px);
 }
+input.switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* Settings → Price sources: one compact switch row per store. */
+.switch-row.site-switch {
+  margin: 6px 0;
+  padding: 8px 14px;
+}
+.site-switch b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .advanced-box {
   margin-top: 4px;
   padding-left: 12px;

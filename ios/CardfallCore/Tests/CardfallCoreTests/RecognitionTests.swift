@@ -286,6 +286,10 @@ final class GeometryMotionSoundTests: XCTestCase {
         XCTAssertEqual(soundPrice(card(ScryPrices(usd: "0.5", usdFoil: "12")), .foil)?.value, 12)
         XCTAssertEqual(soundPrice(card(ScryPrices(eurFoil: "4")), .foil)?.currency, .EUR)
         XCTAssertNil(soundPrice(card(ScryPrices()), .nonfoil))
+        // Only the enabled stores (Settings → Price sources); Card Kingdom from the daily extract.
+        XCTAssertEqual(soundPrice(card(ScryPrices(usd: "0.5", eur: "3")), .nonfoil, sites: [.cardmarket, .cardkingdom])?.value, 3)
+        XCTAssertEqual(soundPrice(card(ScryPrices(usd: "0.5", eur: "3")), .nonfoil, sites: [.cardkingdom], ck: 12)?.value, 12)
+        XCTAssertNil(soundPrice(card(ScryPrices(usd: "0.5", eur: "3")), .nonfoil, sites: [.cardkingdom]))
         XCTAssertEqual(priceTier(0.99), .coin)
         XCTAssertEqual(priceTier(1), .cash)
         XCTAssertEqual(priceTier(10), .cash)

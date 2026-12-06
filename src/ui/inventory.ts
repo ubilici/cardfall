@@ -4,6 +4,8 @@
 import { collectionCsv, CSV_FORMATS, forSaleCsv } from '../csv';
 import {
   addCopyLike,
+  ALL_SITES,
+  headlinePrice,
   allItems,
   CONDITIONS,
   deleteItem,
@@ -75,6 +77,8 @@ export class InventoryView {
   private hist: { key: string; data: PriceHistory | null | undefined } | null = null;
   private histSite: Site = 'tcgplayer';
   private histRange: Range = 30;
+  /** Stores whose prices are shown (Settings → Price sources); set by the app. */
+  sites: Site[] = [...ALL_SITES];
   /** Card Kingdom page of the open card (from the daily extract). */
   private ckLinks = new Map<string, string | null>();
 
@@ -159,6 +163,7 @@ export class InventoryView {
     return sortItems(
       allItems().filter((i) => matches(i, { text: this.text || undefined, status: this.tab === 'all' ? undefined : this.tab })),
       this.sort,
+      this.sites,
     );
   }
 
@@ -170,13 +175,15 @@ export class InventoryView {
   private render() {
     if (this.el.hidden) return;
     const list = this.list();
-    const t = totals(list);
+    const t = totals(list, this.sites);
+    const ck = this.sites.includes('cardkingdom');
+    const tcg = this.sites.includes('tcgplayer');
     const pick = (s: (typeof t)[number]) => (this.tab === 'all' ? s.total : this.tab === 'sale' ? s.forSale : this.tab === 'keep' ? s.keep : s.inDeck);
     const bl = buylistTotals(list);
     const pickBl = (b: typeof bl) => (this.tab === 'all' ? b.total : this.tab === 'sale' ? b.forSale : this.tab === 'keep' ? b.keep : b.inDeck);
     const cards = list.reduce((n, i) => n + this.qty(i), 0);
     const all = allItems();
-    const week = valueChange(list, (i) => this.qty(i));
+    const week = tcg ? valueChange(list, (i) => this.qty(i)) : null;
 
     this.summary.replaceChildren(
       h('div', { class: 'inv-count' }, `${cards}`, h('span', {}, cards === 1 ? ' card' : ' cards')),
@@ -185,7 +192,7 @@ export class InventoryView {
         { class: 'inv-values' },
         ...t.map((s) => h('div', {}, h('b', {}, formatMoney(pick(s), s.currency)), h('span', {}, SITE_NAME[s.site]))),
         // What Card Kingdom would pay for these copies (its buylist), when known.
-        ...(bl.priced ? [h('div', { class: 'buylist' }, h('b', {}, formatMoney(pickBl(bl), 'USD')), h('span', {}, 'CK buylist'))] : []),
+        ...(ck && bl.priced ? [h('div', { class: 'buylist' }, h('b', {}, formatMoney(pickBl(bl), 'USD')), h('span', {}, 'CK buylist'))] : []),
       ),
       // Collection value change over 7 days, on TCGplayer (copies priced then and now).
       ...(week ? [h('div', { class: 'inv-week' }, change(week.change, week.pct, 'USD'), h('span', {}, ' TCGplayer · 7 days'))] : []),
@@ -194,8 +201,8 @@ export class InventoryView {
             h(
               'div',
               { class: 'inv-links' },
-              h('button', { class: 'top-link', onclick: () => this.openTop('tcgplayer') }, 'Top 10 ›'),
-              all.some((i) => i.tcg7 != null) ? h('button', { class: 'top-link movers-link', onclick: () => this.openMovers('up') }, 'Movers ›') : null,
+              h('button', { class: 'top-link', onclick: () => this.openTop(tcg ? 'tcgplayer' : this.sites[0]) }, 'Top 10 ›'),
+              tcg && all.some((i) => i.tcg7 != null) ? h('button', { class: 'top-link movers-link', onclick: () => this.openMovers('up') }, 'Movers ›') : null,
             ),
           ]
         : []),
@@ -230,9 +237,9 @@ export class InventoryView {
   }
 
   private row(i: InventoryItem) {
-    // One headline price: TCGplayer, else Cardmarket. All three are in the card sheet.
-    const usd = i.prices.tcgplayer;
-    const price = usd != null ? formatMoney(usd, 'USD') : formatMoney(i.prices.cardmarket, 'EUR');
+    // One headline price: TCGplayer, else Cardmarket, else Card Kingdom (enabled stores only). All are in the card sheet.
+    const hp = headlinePrice(i.prices, this.sites);
+    const price = hp ? formatMoney(hp.value, hp.currency) : '—';
     const qty = this.qty(i);
     return h(
       'button',
@@ -353,7 +360,8 @@ export class InventoryView {
 
   /** Top 10 most valuable entries on one site (unit NM price, in that site's currency). */
   private openTop(site: Site) {
-    const t = totals(allItems()).find((x) => x.site === site)!;
+    if (!this.sites.includes(site)) site = this.sites[0];
+    const t = totals(allItems(), this.sites).find((x) => x.site === site)!;
     this.overlay.hidden = false;
     this.overlay.replaceChildren(
       h(
@@ -363,7 +371,7 @@ export class InventoryView {
         h(
           'div',
           { class: 'segmented' },
-          ...SITES.map((s) => h('button', { class: s.id === site ? 'on' : '', onclick: () => this.openTop(s.id) }, SITE_NAME[s.id])),
+          ...this.sites.map((id) => h('button', { class: id === site ? 'on' : '', onclick: () => this.openTop(id) }, SITE_NAME[id])),
         ),
         t.top.length
           ? h(
@@ -460,7 +468,7 @@ export class InventoryView {
         h('div', { class: 'row' }, ...CSV_FORMATS.map((f) => h('button', { onclick: () => csv(collectionCsv(allItems(), f.id), `cardfall-${f.id}-${stamp}.csv`) }, f.name))),
         h('button', { class: 'wide', onclick: () => this.importCsv() }, 'Import collection CSV…'),
         h('div', { class: 'menu-label' }, 'For sale'),
-        h('button', { class: 'wide', onclick: () => csv(forSaleCsv(allItems()), `cardfall-for-sale-${stamp}.csv`) }, 'Export for-sale list (CSV)'),
+        h('button', { class: 'wide', onclick: () => csv(forSaleCsv(allItems(), this.sites), `cardfall-for-sale-${stamp}.csv`) }, 'Export for-sale list (CSV)'),
         h('div', { class: 'menu-label' }, 'Prices'),
         h(
           'button',
@@ -539,8 +547,8 @@ export class InventoryView {
         h(
           'div',
           { class: 'price-lines' },
-          ...SITES.map((s) => priceLine(s.id, item.prices[s.id], this.link(item, s.id))),
-          item.ckBuylist != null ? h('div', { class: 'muted small buylist-line' }, `Card Kingdom buys at ${formatMoney(item.ckBuylist, 'USD')}`) : null,
+          ...this.sites.map((id) => priceLine(id, item.prices[id], this.link(item, id))),
+          this.sites.includes('cardkingdom') && item.ckBuylist != null ? h('div', { class: 'muted small buylist-line' }, `Card Kingdom buys at ${formatMoney(item.ckBuylist, 'USD')}`) : null,
         ),
         seg(finishes, item.finish, (f) => FINISH_LABEL[f], (f) => {
           this.openKey = setFinish(item.key, f);
@@ -635,7 +643,7 @@ export class InventoryView {
       void priceHistory(item.scryfallId, item.finish).then((data) => {
         if (this.hist?.key !== key) return;
         this.hist.data = data;
-        if (data && !data.series[this.histSite]) this.histSite = SITES.find((x) => data.series[x.id])?.id ?? this.histSite;
+        if (data && !data.series[this.histSite]) this.histSite = this.sites.find((x) => data.series[x]) ?? this.histSite;
         this.renderCard();
       });
     }
@@ -650,6 +658,7 @@ export class InventoryView {
       }
       this.renderCard();
     };
+    if (!this.sites.includes(this.histSite)) this.histSite = this.sites.find((x) => data.series[x]) ?? this.sites[0];
     const site = SITES.find((x) => x.id === this.histSite)!;
     const w = historyWindow(data, site.id, this.histRange);
     return h(
@@ -658,8 +667,8 @@ export class InventoryView {
       h(
         'div',
         { class: 'segmented sites' },
-        ...SITES.map((x) =>
-          h('button', { class: x.id === site.id ? 'on' : '', disabled: !data.series[x.id], onclick: () => ((this.histSite = x.id), save()) }, SITE_NAME[x.id]),
+        ...this.sites.map((id) =>
+          h('button', { class: id === site.id ? 'on' : '', disabled: !data.series[id], onclick: () => ((this.histSite = id), save()) }, SITE_NAME[id]),
         ),
       ),
       w

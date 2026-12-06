@@ -17,6 +17,19 @@ export const SITES: { id: Site; name: string; currency: Currency }[] = [
   { id: 'tcgplayer', name: 'TCGplayer', currency: 'USD' },
   { id: 'cardkingdom', name: 'Card Kingdom', currency: 'USD' },
 ];
+export const ALL_SITES: Site[] = SITES.map((s) => s.id);
+/** Order in which a single "headline" price is picked (list rows, price sort, price sound). */
+const HEADLINE_ORDER: Site[] = ['tcgplayer', 'cardmarket', 'cardkingdom'];
+const siteCurrency = (site: Site) => SITES.find((s) => s.id === site)!.currency;
+
+/** The first price of the enabled stores in headline order (TCGplayer, Cardmarket, Card Kingdom). */
+export function headlinePrice(prices: Partial<SitePrices>, sites: readonly Site[] = ALL_SITES): { site: Site; value: number; currency: Currency } | null {
+  for (const site of HEADLINE_ORDER) {
+    const v = prices[site];
+    if (sites.includes(site) && v != null) return { site, value: v, currency: siteCurrency(site) };
+  }
+  return null;
+}
 
 export interface Copy {
   id: string;
@@ -340,11 +353,10 @@ export const SORT_LABEL: Record<SortKey, string> = {
 
 /** When a copy of this printing was last added (ISO). */
 const lastAdded = (i: InventoryItem) => i.copies.reduce((m, c) => (/^\d{4}-/.test(c.addedAt) && c.addedAt > m ? c.addedAt : m), i.addedAt);
-/** Headline price (TCGplayer USD, else Cardmarket EUR), as shown in the list. */
-const headlinePrice = (i: InventoryItem) => i.prices.tcgplayer ?? i.prices.cardmarket;
-
-/** Sorted copy of `list`. Items without a price or release date go last either way; ties by name. */
-export function sortItems(list: InventoryItem[], key: SortKey): InventoryItem[] {
+/** Sorted copy of `list`. Items without a price or release date go last either way; ties by name. Price sorts use
+ * the headline price of the enabled stores, as shown in the list. */
+export function sortItems(list: InventoryItem[], key: SortKey, sites: readonly Site[] = ALL_SITES): InventoryItem[] {
+  const price = (i: InventoryItem) => headlinePrice(i.prices, sites)?.value;
   const byName = (a: InventoryItem, b: InventoryItem) => a.name.localeCompare(b.name) || a.set.localeCompare(b.set);
   const nullsLast = <T>(get: (i: InventoryItem) => T | null | undefined, cmp: (a: T, b: T) => number) => (a: InventoryItem, b: InventoryItem) => {
     const x = get(a),
@@ -356,8 +368,8 @@ export function sortItems(list: InventoryItem[], key: SortKey): InventoryItem[] 
   const cmp: Record<SortKey, (a: InventoryItem, b: InventoryItem) => number> = {
     'added-desc': (a, b) => lastAdded(b).localeCompare(lastAdded(a)) || byName(a, b),
     'added-asc': (a, b) => lastAdded(a).localeCompare(lastAdded(b)) || byName(a, b),
-    'price-desc': nullsLast(headlinePrice, (x, y) => y - x),
-    'price-asc': nullsLast(headlinePrice, (x, y) => x - y),
+    'price-desc': nullsLast(price, (x, y) => y - x),
+    'price-asc': nullsLast(price, (x, y) => x - y),
     'release-desc': nullsLast((i) => i.releasedAt, str(true)),
     'release-asc': nullsLast((i) => i.releasedAt, str(false)),
     name: byName,
@@ -465,9 +477,9 @@ export interface SiteTotals {
   top: { item: InventoryItem; price: number }[];
 }
 
-/** Totals per site in that site's own currency — never summed across currencies. */
-export function totals(list: InventoryItem[]): SiteTotals[] {
-  return SITES.map(({ id, currency }) => {
+/** Totals per enabled site in that site's own currency — never summed across currencies. */
+export function totals(list: InventoryItem[], sites: readonly Site[] = ALL_SITES): SiteTotals[] {
+  return SITES.filter((s) => sites.includes(s.id)).map(({ id, currency }) => {
     const t: SiteTotals = { site: id, currency, total: 0, forSale: 0, keep: 0, inDeck: 0, unpriced: 0, top: [] };
     const priced: { item: InventoryItem; price: number }[] = [];
     for (const item of list) {

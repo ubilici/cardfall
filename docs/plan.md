@@ -3,7 +3,7 @@
 Agreed work that is not done yet, and design notes. Claude checks this file before starting new work and removes
 items once they ship (they then appear as features in the README).
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 ## Scan modes (first step shipped in 0.13.0)
 
@@ -55,6 +55,8 @@ Last updated: 2026-12-05
 - The review shows **Go ↗** links (the card's own page on each store) instead of "buys $x"; the CK buylist
   stays in the inventory totals and the card sheet.
 - Movers and the collection's 7-day change use **TCGplayer** (USD).
+- **Price sources** (0.20.0, asked by the user 2026-12-06): Settings switches per store. Off = hidden everywhere
+  and not used for the sound or the headline price; the data is still fetched and kept (one shared extract).
 - History: 90 days, one store at a time; 7/30/90-day ranges. Longer history would need more Pages space
   (~96 MB now for 90 days) or a different store.
 

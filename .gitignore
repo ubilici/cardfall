@@ -12,3 +12,11 @@ ios/*.xcodeproj
 ios/build
 .build
 .swiftpm
+
+# Never commit: signing keys, local env files, raw debug exports (strip them first, see tuning/README.md)
+*.p8
+*.p12
+*.mobileprovision
+.env
+.env.*
+cardfall-scans*.json

@@ -50,7 +50,8 @@ struct InventoryView: View {
     private let status: CopyStatus? = nil
 
     private var list: [InventoryItem] {
-        sortItems(store.items.filter { matches($0, InventoryFilter(text: text.isEmpty ? nil : text, status: status)) }, app.settings.inventorySort)
+        sortItems(store.items.filter { matches($0, InventoryFilter(text: text.isEmpty ? nil : text, status: status)) }, app.settings.inventorySort,
+                  sites: app.settings.priceSites)
     }
 
     private func qty(_ i: InventoryItem) -> Int { i.copies.count }
@@ -103,7 +104,7 @@ struct InventoryView: View {
                     .preferredColorScheme(.dark)
             }
             .sheet(isPresented: $showTop) {
-                TopTenView().environmentObject(store).preferredColorScheme(.dark)
+                TopTenView().environmentObject(app).environmentObject(store).preferredColorScheme(.dark)
             }
             .sheet(isPresented: $showMovers) {
                 MoversView { key in
@@ -179,16 +180,19 @@ struct InventoryView: View {
     // MARK: Summary
 
     private func summary(_ list: [InventoryItem]) -> some View {
-        let t = totals(list)
+        let sites = app.settings.priceSites
+        let t = totals(list, sites: sites)
         let bl = buylistTotals(list)
         let cards = list.reduce(0) { $0 + qty($1) }
-        let week = valueChange(list) { qty($0) }
+        // Movers and the 7-day change are TCGplayer numbers: shown only while TCGplayer is a price source.
+        let tcg = sites.contains(.tcgplayer)
+        let week = tcg ? valueChange(list, copies: { qty($0) }) : nil
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(cards)").font(.largeTitle.bold()).contentTransition(.numericText(value: Double(cards)))
                 Text(cards == 1 ? "card" : "cards").foregroundStyle(Theme.muted)
                 Spacer()
-                if store.items.contains(where: { $0.tcg7 != nil }) {
+                if tcg && store.items.contains(where: { $0.tcg7 != nil }) {
                     Button("Movers ›") { showMovers = true }.font(.subheadline).buttonStyle(.borderless)
                 }
                 if !store.items.isEmpty { Button("Top 10 ›") { showTop = true }.font(.subheadline).buttonStyle(.borderless) }
@@ -200,7 +204,7 @@ struct InventoryView: View {
                         Text(s.site.name).font(.caption2).foregroundStyle(Theme.muted)
                     }
                 }
-                if bl.priced {
+                if bl.priced && sites.contains(.cardkingdom) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(formatMoney(bl.value(status), .USD)).font(.headline.monospacedDigit()).foregroundStyle(Theme.good)
                         Text("Card Kingdom buylist").font(.caption2).foregroundStyle(Theme.muted)
@@ -233,8 +237,9 @@ struct InventoryView: View {
     }
 
     private func row(_ i: InventoryItem) -> some View {
-        // One headline price: TCGplayer, else Cardmarket. All three are in the card sheet.
-        let price = i.prices.tcgplayer != nil ? formatMoney(i.prices.tcgplayer, .USD) : formatMoney(i.prices.cardmarket, .EUR)
+        // One headline price: TCGplayer, else Cardmarket, else Card Kingdom (enabled stores only). All are in the card sheet.
+        let hp = i.headlinePrice(app.settings.priceSites)
+        let price = hp.map { formatMoney($0.value, $0.currency) } ?? "—"
         let q = qty(i)
         return HStack(spacing: 10) {
             AsyncImage(url: i.image.flatMap(URL.init(string:))) { img in img.resizable().aspectRatio(contentMode: .fit) } placeholder: {
@@ -285,7 +290,7 @@ struct InventoryView: View {
                         shareText(collectionCsv(store.items, f), "cardfall-\(f.rawValue)-\(stamp).csv")
                     }
                 }
-                Button("For-sale list…", systemImage: "tag") { shareText(forSaleCsv(store.items), "cardfall-for-sale-\(stamp).csv") }
+                Button("For-sale list…", systemImage: "tag") { shareText(forSaleCsv(store.items, sites: app.settings.priceSites), "cardfall-for-sale-\(stamp).csv") }
             }
             Section("Prices · last: \(lastDay(lastPriceUpdate))") {
                 Button("Refresh prices", systemImage: "arrow.clockwise") { Task { await refresh(force: true) } }
@@ -522,10 +527,10 @@ struct ItemDetailView: View {
                     Spacer(minLength: 0)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(Site.allCases, id: \.self) { s in
+                    ForEach(app.settings.priceSites, id: \.self) { s in
                         PriceLine(site: s, value: item.prices[s], url: link(item, s))
                     }
-                    if let b = item.ckBuylist {
+                    if let b = item.ckBuylist, app.settings.priceSites.contains(.cardkingdom) {
                         Text("Card Kingdom buys at \(formatMoney(b, .USD))").font(.caption).foregroundStyle(Theme.muted)
                     }
                 }
@@ -607,16 +612,23 @@ struct ItemDetailView: View {
 // MARK: Top 10
 
 struct TopTenView: View {
+    @EnvironmentObject var app: AppModel
     @EnvironmentObject var store: InventoryStore
     @Environment(\.dismiss) private var dismiss
-    @State private var site: Site = .tcgplayer
+    @State private var picked: Site = .tcgplayer
+
+    /// The picked store, or the first enabled one when it is not a price source.
+    private var site: Site {
+        let sites = app.settings.priceSites
+        return sites.contains(picked) ? picked : sites[0]
+    }
 
     var body: some View {
         NavigationStack {
-            let t = totals(store.items).first { $0.site == site }
+            let t = totals(store.items, sites: [site]).first
             List {
-                Picker("Site", selection: $site) {
-                    ForEach(Site.allCases, id: \.self) { Text($0.name).tag($0) }
+                Picker("Site", selection: Binding(get: { site }, set: { picked = $0 })) {
+                    ForEach(app.settings.priceSites, id: \.self) { Text($0.name).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 if let t, !t.top.isEmpty {
@@ -663,7 +675,12 @@ struct PriceHistoryView: View {
     @State private var history: PriceHistory??
     @State private var selected: Date?
 
-    private var site: Site { Site(rawValue: siteRaw) ?? .tcgplayer }
+    /// The saved store, or the first enabled one when it is not a price source (Settings → Price sources).
+    private var site: Site {
+        let sites = app.settings.priceSites
+        let s = Site(rawValue: siteRaw) ?? .tcgplayer
+        return sites.contains(s) ? s : sites[0]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -674,8 +691,8 @@ struct PriceHistoryView: View {
             case .some(.none):
                 Text("No price history for this printing yet.").font(.caption).foregroundStyle(Theme.muted)
             case .some(.some(let h)):
-                Picker("Store", selection: $siteRaw) {
-                    ForEach(Site.allCases, id: \.self) { Text($0.name).tag($0.rawValue) }
+                Picker("Store", selection: Binding(get: { site.rawValue }, set: { siteRaw = $0 })) {
+                    ForEach(app.settings.priceSites, id: \.self) { Text($0.name).tag($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
                 if let w = HistoryWindow(h, site: site, days: range) {
@@ -702,7 +719,7 @@ struct PriceHistoryView: View {
             history = nil
             let h = await app.daily.history(scryfallId, finish)
             // Start on a store that has prices.
-            if let h, h.series[site] == nil, let s = Site.allCases.first(where: { h.series[$0] != nil }) { siteRaw = s.rawValue }
+            if let h, h.series[site] == nil, let s = app.settings.priceSites.first(where: { h.series[$0] != nil }) { siteRaw = s.rawValue }
             history = .some(h)
         }
     }
