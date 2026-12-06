@@ -21,6 +21,9 @@ first build (0.15.1) was uploaded to TestFlight by GitHub Actions the same day. 
   1. App Store Connect → Apps → the app → **TestFlight**. The build appears after Apple's processing
      (about 10–30 minutes). Export compliance is answered by the app itself (no non-exempt encryption).
   2. **Internal Testing** → **+** → create a group, add yourself (your App Store Connect user).
+     Use the **Internal Testing** section, not **External Testing**: a build in an external group shows
+     *Ready to Submit* and cannot be installed (TestFlight says "not available or doesn't exist") until it passes
+     Apple's Beta App Review. Internal builds show *Ready to Test* and install right away.
   3. On the iPhone: install **TestFlight** from the App Store, open the invitation e-mail (or TestFlight itself)
      and install Cardfall.
 - **Feedback** on the iOS app works like the web app's: the same debug export (Settings → Advanced → Scan log →
