@@ -148,6 +148,8 @@ private struct FakeLookup: CardLookup {
 
 private let elves = ScryCard(id: "e1", name: "Llanowar Elves", set: "dom", collectorNumber: "168", finishes: ["nonfoil", "foil"], prices: ScryPrices(usd: "0.25"))
 private let elder = ScryCard(id: "e2", name: "Fyndhorn Elder", set: "dom", collectorNumber: "188", finishes: ["nonfoil"])
+private let reproach = ScryCard(id: "r1", name: "Teferi's Reproach", set: "frc", collectorNumber: "6", finishes: ["nonfoil"])
+private let shark = ScryCard(id: "t1", name: "Shark", set: "tfrc", collectorNumber: "6", finishes: ["nonfoil", "foil"])
 private let elvesM19 = ScryCard(id: "e3", name: "Llanowar Elves", set: "m19", collectorNumber: "314", finishes: ["nonfoil"])
 
 final class RecognitionFlowTests: XCTestCase {
@@ -167,6 +169,14 @@ final class RecognitionFlowTests: XCTestCase {
         XCTAssertEqual(rec.card?.id, "e2")
         XCTAssertEqual(rec.nameCheck?.read, "Llanowar Elves")
         XCTAssertEqual(rec.nameCheck?.alt?.id, "e1")
+    }
+
+    func testTokenFromTitle() async {
+        // "T 0006 FRC": the number belongs to the set's token set; the title says which.
+        let rec = await recognize(reader: FakeReader(collectorTexts: ["T 0006\nFRC • EN Caio Monteiro"], titleText: "SHARK"),
+                                  lookup: FakeLookup(cards: [reproach, shark]))
+        XCTAssertEqual(rec.card?.id, "t1")
+        XCTAssertNil(rec.nameCheck)
     }
 
     func testSecondPassCombinesSetAndNumber() async {

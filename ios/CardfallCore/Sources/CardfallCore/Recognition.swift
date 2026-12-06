@@ -309,7 +309,9 @@ public func recognize(reader: CaptureReader, lookup: CardLookup, detectFoil: Boo
 
     func lookupBySetNumber(_ p: ParsedCollector) async throws -> ScryCard? {
         var tries = 0
-        for set in p.setCandidates.prefix(3) {
+        // Rarity "T": a token, numbered in the set's token set (FRC → TFRC).
+        let sets = p.rarity == "T" ? unique(p.setCandidates.prefix(2).flatMap { $0.hasPrefix("t") ? [$0] : ["t" + $0, $0] }) : p.setCandidates
+        for set in sets.prefix(3) {
             for num in p.numberCandidates.prefix(2) {
                 if tries >= 5 { return nil }
                 tries += 1
@@ -321,21 +323,33 @@ public func recognize(reader: CaptureReader, lookup: CardLookup, detectFoil: Boo
         return nil
     }
 
-    /// Set/number match: does the title agree? A clear mismatch (misread number or set) is asked about.
-    func checkName(_ card: ScryCard) async {
+    /// Set/number match: does the title agree? A token whose title names it (same set + number in the set's
+    /// token set, e.g. "T 0006 FRC" = TFRC #6) replaces the match; any other clear mismatch (misread number
+    /// or set) is asked about.
+    func checkName(_ card: ScryCard) async -> ScryCard? {
         do {
             let (tr, query) = try await readTitle()
             if let lang = rec.parsed.lang, let code = PRINTED_LANGS[lang], code != "en" {
                 rec.log.append("Name check skipped: printed in \(lang).")
-                return
+                return nil
             }
             if !titleUsable(query, confidence: tr.confidence) {
                 rec.log.append("Name check skipped: title not read clearly.")
-                return
+                return nil
             }
             let sim = titleSimilarity(query, cardNames(card))
             rec.log.append("Name check: \"\(query)\" vs \"\(card.name)\" → \(Int((sim * 100).rounded()))%")
-            if sim >= NAME_MATCH { return }
+            if sim >= NAME_MATCH { return nil }
+            if !card.set.hasPrefix("t") {
+                let tokenSet = "t" + card.set
+                let token = try? await lookup.cardBySetNumber(tokenSet, card.collectorNumber)
+                let tokenSim = token.map { titleSimilarity(query, cardNames($0)) } ?? 0
+                rec.log.append("Scryfall /cards/\(tokenSet)/\(card.collectorNumber) → " + (token.map { "\($0.name) (\(Int((tokenSim * 100).rounded()))%)" } ?? "not found"))
+                if let token, tokenSim >= NAME_MATCH {
+                    rec.log.append("  → token")
+                    return token
+                }
+            }
             // The title probably names the right card: look for it in the same set.
             let alt = try? await lookup.cardNamedFuzzy(query, set: card.set)
             let altOk = alt.map { $0.id != card.id && titleSimilarity(query, cardNames($0)) >= NAME_MATCH } ?? false
@@ -344,10 +358,12 @@ public func recognize(reader: CaptureReader, lookup: CardLookup, detectFoil: Boo
         } catch {
             rec.log.append("Name check failed: \(error.localizedDescription)")
         }
+        return nil
     }
 
-    func finish(_ card: ScryCard, _ method: RecognitionMethod) async -> Recognition {
-        if method == .setNumber { await checkName(card) }
+    func finish(_ matched: ScryCard, _ method: RecognitionMethod) async -> Recognition {
+        var card = matched
+        if method == .setNumber, let token = await checkName(matched) { card = token }
         let both = hasBothFinishes(card)
         // Matched after one pass but the star/bullet was unclear: the other pass may settle it.
         if both && rec.parsed.foilUnsure == true && parses.count < passCount {

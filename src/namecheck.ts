@@ -38,8 +38,8 @@ export function cardNames(card: Pick<ScryCard, 'name' | 'card_faces'> & { printe
 
 /**
  * 0…1: how well the read title matches the best of `names`. Junk around the read name is free; a read
- * shorter than the name (OCR lost a word) is searched for inside the name. A read under 40 % of the
- * name's length can't contradict it and counts as a match.
+ * shorter than the name (OCR lost a word) is searched for inside the name, so a short read of another
+ * card's name ("Shark" for "Teferi's Reproach") still counts as a mismatch.
  */
 export function titleSimilarity(read: string, names: string[]): number {
   const r = letters(read);
@@ -50,7 +50,6 @@ export function titleSimilarity(read: string, names: string[]): number {
     if (!n) continue;
     let sim: number;
     if (r.length >= n.length) sim = 1 - substringDistance(n, r) / n.length;
-    else if (r.length < 0.4 * n.length) sim = 1;
     else sim = 1 - substringDistance(r, n) / r.length;
     if (sim > best) best = sim;
   }

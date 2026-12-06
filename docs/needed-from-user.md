@@ -4,7 +4,7 @@ Things Claude needs from the project owner to move Cardfall forward. Tick finish
 Claude keeps this list up to date. Send everything as a **file attachment** in the chat.
 This repository is public: no personal data goes into this file.
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 ---
 
@@ -62,8 +62,13 @@ first build (0.15.1) was uploaded to TestFlight by GitHub Actions the same day. 
   runs in GitHub Actions on files in `tuning/`. A stripped copy keeps only the small collector-line crops
   (`0123 R` / `SET • EN`) and the card you confirmed; no photos, device info or anything else. Answer "yes,
   keep them" (a growing regression set) or "no" (then only the numbers are reported).
-- **Received so far:** one export with 4 scans (iPhone, 1080p), 2026-12-02. It led to fixes for a too-tight read
-  region and set-code / language-code parsing. Still needed: a larger set **with foils**.
+- **Received so far:**
+  - 2026-12-02: 4 scans (web, iPhone, 1080p). Led to fixes for a too-tight read region and set-code /
+    language-code parsing.
+  - 2026-12-06: 22 scans from the iOS app (4K, drop stand): 18 matched by set + number, 12 of them foil, all
+    right except a Shark token read as Teferi's Reproach (fixed in 0.16.0). 4 empty-zone captures.
+  - Still useful: **old-frame** cards, **The List / promo / Secret Lair / white-bordered** cards and a few
+    **non-English** prints — none were in the sets so far.
 
 ## 2. Calibration screenshot
 

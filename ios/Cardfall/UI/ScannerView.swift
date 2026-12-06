@@ -29,6 +29,9 @@ struct ScannerView: View {
 
             if let err = app.cameraError { cameraErrorView(err) }
 
+            if app.torchPanel && !app.calibrating && app.review == nil {
+                TorchPanel(camera: app.camera).transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .topTrailing)))
+            }
             if app.calibrating {
                 CalibrationView(app: app, bridge: bridge).transition(.opacity)
             }
@@ -39,11 +42,15 @@ struct ScannerView: View {
                 VStack {
                     Spacer()
                     Text(t.text)
-                        .font(.subheadline)
+                        .font(.subheadline.weight(.medium))
+                        .multilineTextAlignment(.center)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
-                        .background(Theme.panel2.opacity(0.95), in: Capsule())
-                        .overlay(Capsule().stroke(Theme.line))
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .background(Theme.panel2.opacity(0.7), in: Capsule())
+                        .overlay(Capsule().stroke(Color.white.opacity(0.1)))
+                        .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+                        .padding(.horizontal, 20)
                         .padding(.bottom, 110)
                 }
                 .transition(.opacity)
@@ -58,6 +65,7 @@ struct ScannerView: View {
         .animation(.easeOut(duration: 0.2), value: app.review?.id)
         .animation(.easeOut(duration: 0.2), value: app.calibrating)
         .animation(.easeOut(duration: 0.2), value: app.toast)
+        .animation(.easeOut(duration: 0.18), value: app.torchPanel)
         .onChange(of: app.shutterCount) {
             guard !UIAccessibility.isReduceMotionEnabled else { return }
             flashOn = true
@@ -148,7 +156,9 @@ private struct TopBarContent: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(Theme.panel.opacity(0.85), in: Capsule())
+                .background(.ultraThinMaterial, in: Capsule())
+                .background(Theme.panel.opacity(0.55), in: Capsule())
+                .overlay(Capsule().stroke(Color.white.opacity(0.08)))
                 .overlay(alignment: .bottom) {
                     // Motion meter
                     GeometryReader { g in
@@ -160,11 +170,7 @@ private struct TopBarContent: View {
                     .padding(.bottom, 3)
                 }
                 Spacer()
-                if camera.hasTorch {
-                    IconButton(systemName: camera.torchOn ? "flashlight.on.fill" : "flashlight.off.fill", active: camera.torchOn, label: "Torch") {
-                        app.toggleTorch()
-                    }
-                }
+                if camera.hasTorch { TorchButton(camera: camera) }
                 if !app.freeMode {
                     IconButton(systemName: "viewfinder", label: "Calibrate") { app.openCalibration() }
                 }
@@ -213,8 +219,9 @@ private struct BottomBar: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(Theme.panel.opacity(0.9), in: RoundedRectangle(cornerRadius: 14))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                .background(Theme.panel.opacity(0.6), in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.08)))
                 .scaleEffect(bump ? 1.12 : 1)
             }
             .buttonStyle(.plain)
@@ -229,7 +236,8 @@ private struct BottomBar: View {
                 Button("Undo") { app.undoLast() }.buttonStyle(PillButtonStyle())
                     .transition(.opacity)
             }
-            Button("Scan now") { app.scanNow() }.buttonStyle(PillButtonStyle(primary: true))
+            Button { app.scanNow() } label: { Label("Scan now", systemImage: "camera.viewfinder") }
+                .buttonStyle(PillButtonStyle(primary: true))
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 8)

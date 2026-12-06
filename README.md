@@ -87,6 +87,9 @@ TestFlight. Backups move between the web app and the iOS app.
   double-faced card are tolerated). If it clearly names another card — a misread number or set code — the
   review asks **Is this …?** before adding: *Yes*, the card the title names in the same set (if found), or
   *Edit*. Skipped for non-English prints and titles that weren't read clearly.
+- **Tokens** — a token's collector line shows its parent set (`T 0006 · FRC`), but Scryfall numbers it in the
+  set's token set (`TFRC #6`). With rarity `T` the token set is asked first; and when the name check finds
+  that the title names the token of the same number (the `T` is often misread), the token replaces the match.
 - **Foil** — read from the *shape* of the separator glyph (• disc = non-foil, ★ star = foil), because OCR
   usually drops or garbles it: the glyph is matched against rendered ★ and • templates (several sizes, blurs
   and sub-pixel shifts), also when OCR glued it to the set code or language (`DOM*EN`). The collector crop is
@@ -161,7 +164,9 @@ publishes next to the app:
   per store and finish, in cents, delta-encoded (unchanged days are `0`).
 - `prices/ck/` in the old format, for installed apps that have not updated yet.
 
-The app loads only the shards it needs. If the sync fails, the deploy still goes out; the app then falls back
+The app loads only the shards it needs. **Settings → Advanced → Price data** shows the MTGJSON date of the
+extract in use and when it was published; **Update now** loads the newest copy (past every cache) and
+re-prices the whole inventory. If the sync fails, the deploy still goes out; the app then falls back
 to Scryfall for Cardmarket and TCGplayer, and Card Kingdom and the history show `—`.
 
 ## 🛠️ Development

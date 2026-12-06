@@ -1427,6 +1427,54 @@ button.wide {
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
+.sound-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0 4px;
+}
+.sound-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  min-width: 0;
+  border-radius: 12px;
+}
+.sound-tile b {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.sound-tile span {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.sound-tile.jackpot b {
+  color: var(--ok);
+}
+.price-data {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 10px;
+  font-size: 14px;
+}
+.price-data .kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.credit .mox {
+  display: block;
+  width: 104px;
+  height: auto;
+  margin: 4px auto 10px;
+  filter: drop-shadow(0 0 14px rgba(165, 124, 255, 0.35));
+}
 .credit .build {
   margin-top: 4px;
   font-size: 10px;

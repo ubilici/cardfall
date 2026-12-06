@@ -12,8 +12,11 @@ const BASE = () => new URL(`${import.meta.env.BASE_URL}prices/`, location.href).
 const DAY = 24 * 3600 * 1000;
 
 export interface PriceMeta {
+  /** MTGJSON's date of the prices (YYYY-MM-DD). */
   date: string;
   count: number;
+  /** When Cardfall published the extract (ISO 8601). */
+  generatedAt?: string;
   history: { from: string; days: number } | null;
 }
 
@@ -36,14 +39,30 @@ let metaPromise: Promise<PriceMeta | null> | null = null;
 const shards = new Map<string, Promise<Shard | null>>();
 const histShards = new Map<string, Promise<HistShard | null>>();
 
-const getJson = <T>(url: string): Promise<T | null> =>
-  fetch(url)
+const getJson = <T>(url: string, init?: RequestInit): Promise<T | null> =>
+  fetch(url, init)
     .then((r) => (r.ok ? (r.json() as Promise<T>) : null))
     .catch(() => null);
 
 export function priceMeta(): Promise<PriceMeta | null> {
   metaPromise ??= getJson<PriceMeta>(BASE() + 'v2/meta.json').then((m) => (m?.date ? m : null));
   return metaPromise;
+}
+
+/**
+ * Fetches meta.json again past every cache and forgets loaded shards when the extract changed: picks up a
+ * newer daily publish while the app is open. Null when the server can't be reached (old data is kept).
+ */
+export async function reloadPriceMeta(): Promise<PriceMeta | null> {
+  const m = await getJson<PriceMeta>(`${BASE()}v2/meta.json?t=${Date.now()}`, { cache: 'no-store' });
+  if (!m?.date) return null;
+  const old = metaPromise ? await metaPromise : null;
+  if (old?.date !== m.date) {
+    shards.clear();
+    histShards.clear();
+  }
+  metaPromise = Promise.resolve(m);
+  return m;
 }
 
 function shard(prefix: string): Promise<Shard | null> {

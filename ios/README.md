@@ -11,7 +11,11 @@ inventory, prices, CSV, backups and sounds), and it adds the following:
   - Stabilisation is off.
   - Focus and exposure are metered on the collector line and focus is locked once calibrated (the lens
     position is saved with the calibration).
-  - The torch is supported.
+  - The torch has a brightness control: tap the torch button to switch it on or off, hold it for a
+    brightness panel (presets 25–100 %, drag to set; also in Settings → Camera). Lower brightness means less
+    glare on foils and sleeves. The level is remembered.
+  - The camera is off while Settings, the inventory or the scan log is open, and comes back (torch included)
+    when they close.
 - **Auto calibration** uses Vision's rectangle detector. The title side is chosen by reading the collector
   line both ways round. While you place the corners, the calibration screen shows what OCR reads, live.
 - **Haptics** for the shutter, misses and jackpot cards.

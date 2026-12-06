@@ -4,6 +4,32 @@ All notable changes to Cardfall. Versioning follows [Semantic Versioning](https:
 **minor** versions add features and **patch** versions fix bugs or tune behaviour.
 Versions before 0.5.1 were assigned retroactively from the commit history; GitHub releases start at 0.5.0.
 
+## [0.16.0] — 2026-12-06
+
+### Added
+- **iOS torch brightness:** hold the torch button for a brightness panel (drag the tall slider or pick 25, 50,
+  75 or 100 %); a ring on the button shows the level while it is on. Also in Settings → Camera. The level is
+  remembered, and the torch comes back on after the camera was off.
+- **Price data** in Settings → Advanced (web and iOS): the MTGJSON date of the prices in use, when Cardfall
+  published them and how many printings they cover. **Update now** loads the newest daily extract, past every
+  cache, and re-prices the whole inventory.
+- Mox, the mascot, in holographic foil above "Developed by" at the end of Settings (web and iOS).
+
+### Changed
+- iOS: the camera is off while Settings, the inventory or the scan log is open; it starts again when they
+  close.
+- Settings: the four sound previews (Coin, Cash, Jackpot, No price) are equal tiles that fit one row; "Jackpot"
+  no longer wraps.
+- iOS look: settings sections with icons, segmented scan-mode switch, values next to the sliders; glass
+  (blurred) status pill, buttons, counter and toasts over the camera; "Scan now" has an icon.
+
+### Fixed
+- **Tokens** were matched to the card with the same number in the parent set (Shark token `T 0006 FRC` →
+  Teferi's Reproach). A collector line with rarity `T` now asks the set's token set first (`TFRC #6`), and
+  when the title names the token of that number, the token replaces the match.
+- Name check: a short title read ("Shark") counted as a match for any longer name. Now it is searched for in
+  the name like any other read, so a different card's short name is a mismatch.
+
 ## [0.15.1] — 2026-12-05
 
 ### Fixed

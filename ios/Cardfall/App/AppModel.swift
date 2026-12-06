@@ -37,7 +37,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var queued = 0
     @Published private(set) var userPaused = false
     @Published var sheet: Sheet? {
-        didSet { updateActive() }
+        didSet {
+            updateActive()
+            parkCamera(old: oldValue)
+        }
     }
     @Published private(set) var calibrating = false
     @Published private(set) var review: ReviewModel?
@@ -58,6 +61,16 @@ final class AppModel: ObservableObject {
     @Published private(set) var demoPicture: UIImage?
     /// Demo mode: what the inventory should show next (opened by the demo walk-through, not by the user).
     @Published var demoRoute: DemoRoute?
+    /// The torch as the user left it: kept while the camera is off (settings, inventory, background) and
+    /// switched back on with it.
+    @Published private(set) var torchWanted = false
+    /// The torch brightness panel (long-press on the torch button).
+    @Published var torchPanel = false
+    /// The daily price extract the app uses (MTGJSON date, publish time); nil until loaded.
+    @Published private(set) var priceMeta: DailyPrices.Meta?
+    /// When the price data was last checked by the user (Settings → Advanced → Prices → Update).
+    @Published private(set) var pricesCheckedAt: Date?
+    @Published private(set) var updatingPrices = false
     private var foundTask: Task<Void, Never>?
 
     let camera = CameraController()
@@ -93,6 +106,7 @@ final class AppModel: ObservableObject {
         Task {
             _ = await scryfall.knownSetCodes()
             await inventory.refreshPrices(client: scryfall, daily: daily)
+            priceMeta = await daily.loadMeta()
         }
     }
 
@@ -204,11 +218,28 @@ final class AppModel: ObservableObject {
         sound.haptics = settings.haptics
     }
 
+    /// (Re)starts the camera unless a sheet covers the scanner (it starts when the sheet closes).
     func restartCamera() async {
+        guard sheet == nil else { return }
         do {
             try await startCamera()
+            if torchWanted { camera.setTorch(true, level: Float(settings.torchLevel)) }
         } catch {
             cameraError = error.localizedDescription
+        }
+    }
+
+    /// Settings, inventory and the scan log cover the scanner: the camera (and torch) is off meanwhile.
+    private func parkCamera(old: Sheet?) {
+        if sheet != nil { torchPanel = false }
+        guard started, !Config.demo, (old == nil) != (sheet == nil) else { return }
+        if sheet != nil {
+            camera.stop()
+        } else {
+            Task {
+                await restartCamera()
+                frames.resetReference()
+            }
         }
     }
 
@@ -325,6 +356,7 @@ final class AppModel: ObservableObject {
 
     func openCalibration() {
         sheet = nil
+        torchPanel = false
         calibrating = true
         camera.unlockFocus()
         updateActive()
@@ -500,7 +532,44 @@ final class AppModel: ObservableObject {
 
     // MARK: Torch / zoom
 
-    func toggleTorch() { camera.setTorch(!camera.torchOn) }
+    func toggleTorch() {
+        torchWanted.toggle()
+        camera.setTorch(torchWanted, level: Float(settings.torchLevel))
+        if torchWanted && !UserDefaults.standard.bool(forKey: "cardfall.torchHintShown") {
+            UserDefaults.standard.set(true, forKey: "cardfall.torchHintShown")
+            showToast("Tip: hold the torch button to set its brightness")
+        }
+    }
+
+    /// Torch on or off without the first-use tip (brightness panel).
+    func setTorch(_ on: Bool) {
+        torchWanted = on
+        camera.setTorch(on, level: Float(settings.torchLevel))
+    }
+
+    /// Torch brightness (0.05–1), applied live while the torch is on and remembered for next time.
+    func setTorchLevel(_ level: Double) {
+        let l = min(1, max(0.05, level))
+        if settings.torchLevel != l { settings.torchLevel = l }
+        if torchWanted { camera.setTorch(true, level: Float(l)) }
+    }
+
+    // MARK: Prices
+
+    /// Fetches the newest published price extract (bypassing caches) and re-prices the whole inventory.
+    func updatePrices() async {
+        guard !updatingPrices else { return }
+        updatingPrices = true
+        defer { updatingPrices = false }
+        guard let m = await daily.reload() else {
+            showToast("Could not reach the price server — try again later.")
+            return
+        }
+        priceMeta = m
+        let n = await inventory.refreshPrices(client: scryfall, daily: daily, force: true)
+        pricesCheckedAt = Date()
+        showToast(n > 0 ? "Prices of \(m.date) applied to \(n) printing\(n == 1 ? "" : "s")" : "Prices of \(m.date) loaded")
+    }
 
     // MARK: Debug export
 
@@ -548,9 +617,9 @@ final class AppModel: ObservableObject {
 
 // MARK: Demo (screenshots on a simulator; see Demo.swift)
 
-/// Inventory screens the demo opens: a card sheet, its price history (scrolled to), Movers, or none.
+/// Screens the demo opens: a card sheet, its price history (scrolled to), Movers, or none; the end of Settings.
 enum DemoRoute: Equatable {
-    case item(String), itemHistory, movers, close
+    case item(String), itemHistory, movers, close, settingsFooter
 }
 
 extension AppModel {

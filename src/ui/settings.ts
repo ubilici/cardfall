@@ -2,6 +2,7 @@ import { Camera } from '../camera';
 import { playTier, unlockAudio, type PriceTier } from '../sound';
 import { CONDITIONS, STATUS_LABEL, STATUSES, type Condition, type CopyStatus } from '../inventory';
 import { saveSettings, type ScanMode, type Sensitivity, type Settings } from '../store';
+import { priceMeta, refreshInventoryPrices, reloadPriceMeta, type PriceMeta } from '../prices';
 import { creditLine } from './credit';
 import { h } from './dom';
 
@@ -129,15 +130,17 @@ export class SettingsView {
       ),
       h(
         'div',
-        { class: 'row' },
+        { class: 'sound-grid' },
         ...(
           [
-            ['coin', 'Coin  < 1'],
-            ['cash', 'Cash  1–10'],
-            ['jackpot', 'Jackpot  > 10'],
-            ['none', 'No price'],
-          ] as [PriceTier, string][]
-        ).map(([tier, label]) => h('button', { class: 'small', onclick: () => (unlockAudio(), playTier(tier)) }, label)),
+            ['coin', 'Coin', '< 1'],
+            ['cash', 'Cash', '1–10'],
+            ['jackpot', 'Jackpot', '> 10'],
+            ['none', 'No price', '–'],
+          ] as [PriceTier, string, string][]
+        ).map(([tier, name, range]) =>
+          h('button', { class: `sound-tile ${tier}`, 'aria-label': `Play ${name} sound`, onclick: () => (unlockAudio(), playTier(tier)) }, h('b', {}, name), h('span', {}, range)),
+        ),
       ),
       h('h3', {}, 'Review'),
       h(
@@ -159,7 +162,7 @@ export class SettingsView {
       h(
         'label',
         { class: 'check switch-row' },
-        h('span', { class: 'switch-text' }, h('b', {}, 'Advanced'), h('span', { class: 'muted small' }, 'Scan log, detection tuning and debug tools')),
+        h('span', { class: 'switch-text' }, h('b', {}, 'Advanced'), h('span', { class: 'muted small' }, 'Scan log, price data, detection tuning and debug tools')),
         h('input', {
           type: 'checkbox',
           class: 'switch',
@@ -177,6 +180,7 @@ export class SettingsView {
             h('h3', {}, 'Scan log'),
             h('p', { class: 'muted small' }, 'Every capture with OCR text, crops and the decision trail; export the debug JSON from there.'),
             h('button', { class: 'wide', onclick: () => this.onOpenLog() }, 'Open scan log'),
+            this.priceData(),
             h('h3', {}, 'Camera'),
             h('p', { class: 'muted small' }, `Stream: ${this.camera.width}×${this.camera.height}`),
             h(
@@ -235,11 +239,72 @@ export class SettingsView {
             h('p', { class: 'muted small' }, 'Read regions and measurements: Calibrate → Details.'),
           )
         : '',
-      h('footer', { class: 'credit' }, creditLine(), s.advanced ? h('div', { class: 'build' }, `build ${__APP_VERSION__}`) : ''),
+      h(
+        'footer',
+        { class: 'credit' },
+        h('img', { class: 'mox', src: `${import.meta.env.BASE_URL}mox-foil.png`, alt: 'Mox, the Cardfall mascot', width: 104, height: 89 }),
+        creditLine(),
+        s.advanced ? h('div', { class: 'build' }, `build ${__APP_VERSION__}`) : '',
+      ),
+    );
+  }
+
+  /** Advanced → Price data: which MTGJSON extract is in use, and a manual update. */
+  private priceData(): HTMLElement {
+    const info = h('div', { class: 'price-data' }, h('span', { class: 'muted small' }, 'Loading…'));
+    const fill = (m: PriceMeta | null) => {
+      info.replaceChildren(
+        h('div', { class: 'kv' }, h('span', {}, 'MTGJSON prices of'), h('b', {}, m ? longDay(m.date) : 'unavailable')),
+        m?.generatedAt ? h('div', { class: 'kv' }, h('span', {}, 'Published'), h('span', { class: 'muted' }, agoText(m.generatedAt))) : '',
+        m ? h('div', { class: 'kv' }, h('span', {}, 'Printings'), h('span', { class: 'muted' }, m.count.toLocaleString('en-US'))) : '',
+      );
+    };
+    void priceMeta().then(fill);
+    const btn = h(
+      'button',
+      {
+        class: 'wide',
+        onclick: async () => {
+          btn.disabled = true;
+          btn.textContent = 'Updating…';
+          const m = await reloadPriceMeta();
+          if (m) {
+            fill(m);
+            const n = await refreshInventoryPrices(true);
+            btn.textContent = n ? `Updated ${n} printing${n === 1 ? '' : 's'} · prices of ${longDay(m.date)}` : `Prices of ${longDay(m.date)} loaded`;
+          } else {
+            btn.textContent = 'Price server unreachable — try again';
+          }
+          btn.disabled = false;
+        },
+      },
+      'Update now',
+    );
+    return h(
+      'div',
+      {},
+      h('h3', {}, 'Price data'),
+      info,
+      btn,
+      h(
+        'p',
+        { class: 'muted small' },
+        'Cardmarket, TCGplayer and Card Kingdom prices and their 90-day history come from MTGJSON, which updates once a day; Cardfall republishes them every morning. Update now loads the newest copy and re-prices your whole inventory.',
+      ),
     );
   }
 
   hide() {
     this.el.hidden = true;
   }
+}
+
+const longDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+function agoText(iso: string): string {
+  const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (!(min >= 0)) return '';
+  if (min < 60) return `${min} min ago`;
+  const hrs = Math.round(min / 60);
+  return hrs < 48 ? `${hrs} h ago` : `${Math.round(hrs / 24)} days ago`;
 }

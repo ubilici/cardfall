@@ -43,8 +43,8 @@ public func cardNames(_ card: ScryCard) -> [String] {
 }
 
 /// 0…1: how well the read title matches the best of `names`. Junk around the read name is free; a read
-/// shorter than the name (OCR lost a word) is searched for inside the name. A read under 40 % of the
-/// name's length can't contradict it and counts as a match.
+/// shorter than the name (OCR lost a word) is searched for inside the name, so a short read of another
+/// card's name ("Shark" for "Teferi's Reproach") still counts as a mismatch.
 public func titleSimilarity(_ read: String, _ names: [String]) -> Double {
     let r = nameLetters(read)
     if r.isEmpty { return 0 }
@@ -55,8 +55,6 @@ public func titleSimilarity(_ read: String, _ names: [String]) -> Double {
         let sim: Double
         if r.count >= n.count {
             sim = 1 - Double(substringDistance(n, r)) / Double(n.count)
-        } else if Double(r.count) < 0.4 * Double(n.count) {
-            sim = 1
         } else {
             sim = 1 - Double(substringDistance(r, n)) / Double(r.count)
         }

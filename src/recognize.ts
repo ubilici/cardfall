@@ -366,7 +366,9 @@ export async function readCollectorPass(
 
 async function lookupBySetNumber(p: ParsedCollector, log: string[]): Promise<ScryCard | null> {
   let tries = 0;
-  for (const set of p.setCandidates.slice(0, 3)) {
+  // Rarity "T": a token, numbered in the set's token set (FRC → TFRC).
+  const sets = p.rarity === 'T' ? [...new Set(p.setCandidates.slice(0, 2).flatMap((s) => (s.startsWith('t') ? [s] : [`t${s}`, s])))] : p.setCandidates;
+  for (const set of sets.slice(0, 3)) {
     for (const num of p.numberCandidates.slice(0, 2)) {
       if (tries++ >= 5) return null;
       const card = await cardBySetNumber(set, num);
@@ -435,21 +437,34 @@ export async function recognize(cap: Capture, opts: { detectFoil?: boolean } = {
       return { tr, query };
     })());
 
-  /** Set/number match: does the title agree? A clear mismatch (misread number or set) is asked about. */
-  const checkName = async (card: ScryCard) => {
+  /**
+   * Set/number match: does the title agree? A token whose title names it (same set + number in the set's
+   * token set, e.g. "T 0006 FRC" = TFRC #6) replaces the match; any other clear mismatch (misread number
+   * or set) is asked about.
+   */
+  const checkName = async (card: ScryCard): Promise<ScryCard | null> => {
     try {
       const { tr, query } = await readTitle();
       if (rec.parsed.lang && PRINTED_LANGS[rec.parsed.lang] && PRINTED_LANGS[rec.parsed.lang] !== 'en') {
         log.push(`Name check skipped: printed in ${rec.parsed.lang}.`);
-        return;
+        return null;
       }
       if (!titleUsable(query, tr.confidence)) {
         log.push('Name check skipped: title not read clearly.');
-        return;
+        return null;
       }
       const sim = titleSimilarity(query, cardNames(card));
       log.push(`Name check: "${query}" vs "${card.name}" → ${Math.round(sim * 100)}%`);
-      if (sim >= NAME_MATCH) return;
+      if (sim >= NAME_MATCH) return null;
+      if (!card.set.startsWith('t')) {
+        const token = await cardBySetNumber(`t${card.set}`, card.collector_number).catch(() => null);
+        const tokenSim = token ? titleSimilarity(query, cardNames(token)) : 0;
+        log.push(`Scryfall /cards/t${card.set}/${card.collector_number} → ${token ? `${token.name} (${Math.round(tokenSim * 100)}%)` : 'not found'}`);
+        if (token && tokenSim >= NAME_MATCH) {
+          log.push('  → token');
+          return token;
+        }
+      }
       // The title probably names the right card: look for it in the same set.
       const alt = await cardNamedFuzzy(query, card.set).catch(() => null);
       const altOk = alt && alt.id !== card.id && titleSimilarity(query, cardNames(alt)) >= NAME_MATCH;
@@ -458,10 +473,11 @@ export async function recognize(cap: Capture, opts: { detectFoil?: boolean } = {
     } catch (e) {
       log.push(`Name check failed: ${e instanceof Error ? e.message : e}`);
     }
+    return null;
   };
 
   const finish = async (card: ScryCard, method: Recognition['method']) => {
-    if (method === 'set-number') await checkName(card);
+    if (method === 'set-number') card = (await checkName(card)) ?? card;
     const both = (card.finishes ?? []).includes('nonfoil') && (card.finishes ?? []).some((f) => f !== 'nonfoil');
     // Matched after one pass but the star/bullet was unclear: the other pass may settle it.
     if (both && rec.parsed.foilUnsure && parses.length < passes.length) {

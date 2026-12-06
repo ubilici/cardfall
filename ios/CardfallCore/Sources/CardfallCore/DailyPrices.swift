@@ -196,9 +196,19 @@ public actor DailyPrices {
             public let days: Int
         }
 
+        /// MTGJSON's date of the prices (YYYY-MM-DD).
         public let date: String
         public let count: Int
+        /// When Cardfall published the extract (ISO 8601).
+        public let generatedAt: String?
         public let history: History?
+
+        public init(date: String, count: Int, generatedAt: String? = nil, history: History? = nil) {
+            self.date = date
+            self.count = count
+            self.generatedAt = generatedAt
+            self.history = history
+        }
     }
 
     /// `.../prices/` (holds v2/ and hist/).
@@ -213,17 +223,32 @@ public actor DailyPrices {
         self.session = session
     }
 
-    private func get<T: Decodable>(_ type: T.Type, _ path: String, date: String? = nil) async -> T? {
+    private func get<T: Decodable>(_ type: T.Type, _ path: String, date: String? = nil, fresh: Bool = false) async -> T? {
         var comps = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)
         if let date { comps?.queryItems = [URLQueryItem(name: "d", value: date)] }
-        guard let url = comps?.url, let res = try? await session.data(from: url),
-              (res.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let url = comps?.url else { return nil }
+        var req = URLRequest(url: url)
+        // A manual update must not get the copy of meta.json cached before the daily publish.
+        if fresh { req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData }
+        guard let res = try? await session.data(for: req), (res.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
         return try? JSONDecoder().decode(T.self, from: res.0)
     }
 
     public func loadMeta() async -> Meta? {
         if let meta { return meta }
         let m = await get(Meta.self, "v2/meta.json")
+        meta = .some(m)
+        return m
+    }
+
+    /// Forgets everything loaded and fetches meta.json again, bypassing caches: picks up a newer extract
+    /// published while the app was running. Nil when the server can't be reached (the old data is kept then).
+    public func reload() async -> Meta? {
+        guard let m = await get(Meta.self, "v2/meta.json", fresh: true) else { return nil }
+        if m.date != (meta ?? nil)?.date {
+            shards = [:]
+            histShards = [:]
+        }
         meta = .some(m)
         return m
     }

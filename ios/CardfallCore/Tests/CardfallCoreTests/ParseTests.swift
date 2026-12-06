@@ -134,6 +134,8 @@ final class NameCheckTests: XCTestCase {
         XCTAssertEqual(titleSimilarity("Llanowar", ["Llanowar Elves"]), 1)
         XCTAssertLessThan(titleSimilarity("Fyndhorn Elder", ["Llanowar Elves"]), NAME_MATCH)
         XCTAssertLessThan(titleSimilarity("Shivan Dragon", ["Llanowar Elves"]), NAME_MATCH)
+        XCTAssertLessThan(titleSimilarity("SHARK", ["Teferi's Reproach"]), NAME_MATCH)
+        XCTAssertEqual(titleSimilarity("Elves", ["Llanowar Elves"]), 1)
     }
 
     func testAccents() {

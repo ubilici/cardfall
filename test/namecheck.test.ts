@@ -14,6 +14,9 @@ describe('name check', () => {
     expect(titleSimilarity('Llanowar', ['Llanowar Elves'])).toBe(1); // lost a word: no contradiction
     expect(titleSimilarity('Fyndhorn Elder', ['Llanowar Elves'])).toBeLessThan(NAME_MATCH);
     expect(titleSimilarity('Shivan Dragon', ['Llanowar Elves'])).toBeLessThan(NAME_MATCH);
+    // A short title is still another card's name (a token read against the card with its number).
+    expect(titleSimilarity('SHARK', ["Teferi's Reproach"])).toBeLessThan(NAME_MATCH);
+    expect(titleSimilarity('Elves', ['Llanowar Elves'])).toBe(1);
   });
 
   it('accents and punctuation do not count', () => {

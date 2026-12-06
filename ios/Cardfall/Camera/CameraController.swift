@@ -20,9 +20,15 @@ final class CameraController: NSObject, ObservableObject, AVCaptureVideoDataOutp
     @Published private(set) var label = ""
     @Published private(set) var hasTorch = false
     @Published private(set) var torchOn = false
+    /// Torch brightness while on (0–1).
+    @Published private(set) var torchLevel: Float = 0
 
-    /// Demo mode (simulator, no camera): shows the torch button as it is on a phone.
-    func showTorchForDemo() { hasTorch = true }
+    /// Demo mode (simulator, no camera): shows the torch button as it is on a phone, optionally lit.
+    func showTorchForDemo(level: Float? = nil) {
+        hasTorch = true
+        torchOn = level != nil
+        torchLevel = level ?? 0
+    }
 
     /// Raw `videoZoomFactor`; on a virtual (multi-lens) device 1.0 is the ultra-wide.
     @Published private(set) var zoom: CGFloat = 1
@@ -86,7 +92,10 @@ final class CameraController: NSObject, ObservableObject, AVCaptureVideoDataOutp
     func stop() {
         sessionQueue.async {
             if self.session.isRunning { self.session.stopRunning() }
-            DispatchQueue.main.async { self.running = false }
+            DispatchQueue.main.async {
+                self.running = false
+                self.torchOn = false
+            }
         }
     }
 
@@ -136,8 +145,10 @@ final class CameraController: NSObject, ObservableObject, AVCaptureVideoDataOutp
         let wide = d.virtualDeviceSwitchOverVideoZoomFactors.first.map { CGFloat(truncating: $0) } ?? 1
         let state = (d.localizedName, d.hasTorch, d.torchMode == .on, d.videoZoomFactor, d.minAvailableVideoZoomFactor,
                      min(d.maxAvailableVideoZoomFactor, 10), wide, d.lensPosition)
+        let level = d.torchMode == .on ? d.torchLevel : 0
         DispatchQueue.main.async {
             (self.label, self.hasTorch, self.torchOn, self.zoom, self.minZoom, self.maxZoom, self.wideZoom, self.lensPosition) = state
+            self.torchLevel = level
         }
     }
 
@@ -150,10 +161,16 @@ final class CameraController: NSObject, ObservableObject, AVCaptureVideoDataOutp
         }
     }
 
-    func setTorch(_ on: Bool) {
+    /// Torch on at `level` (0–1) or off. Does nothing while iOS has the torch disabled (e.g. phone too hot).
+    func setTorch(_ on: Bool, level: Float = 1) {
         sessionQueue.async {
-            guard let d = self.device, d.hasTorch, (try? d.lockForConfiguration()) != nil else { return }
-            if on { try? d.setTorchModeOn(level: AVCaptureDevice.maxAvailableTorchLevel) } else { d.torchMode = .off }
+            guard let d = self.device, d.hasTorch, d.isTorchAvailable, (try? d.lockForConfiguration()) != nil else { return }
+            if on {
+                let l = max(0.01, min(level, AVCaptureDevice.maxAvailableTorchLevel, 1))
+                try? d.setTorchModeOn(level: l)
+            } else {
+                d.torchMode = .off
+            }
             d.unlockForConfiguration()
             self.publishState()
         }

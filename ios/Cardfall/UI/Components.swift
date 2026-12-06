@@ -196,7 +196,8 @@ struct IconButton: View {
                 .font(.system(size: 17, weight: .semibold))
                 .frame(width: 40, height: 40)
                 .foregroundStyle(active ? Color.black : Theme.text)
-                .background(active ? Theme.ok : Theme.panel.opacity(0.85), in: Circle())
+                .background { if active { Circle().fill(Theme.ok) } else { Circle().fill(.ultraThinMaterial).overlay(Circle().fill(Theme.panel.opacity(0.55))) } }
+                .overlay(Circle().stroke(Color.white.opacity(active ? 0 : 0.08)))
         }
         .accessibilityLabel(label)
     }
@@ -210,17 +211,49 @@ struct CreditFooter: View {
     var advanced = false
 
     var body: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 0) {
-                Text("Developed by ")
-                Link("ugurhan", destination: Config.authorURL)
-                Text(" · v\(Config.version)")
+        VStack(spacing: 12) {
+            MoxMark().frame(width: 116)
+            VStack(spacing: 4) {
+                HStack(spacing: 0) {
+                    Text("Developed by ")
+                    Link("ugurhan", destination: Config.authorURL)
+                    Text(" · v\(Config.version)")
+                }
+                if advanced { Text("build \(Config.version) (\(Config.build))").monospacedDigit() }
             }
-            if advanced { Text("build \(Config.version) (\(Config.build))").monospacedDigit() }
+            .font(.caption)
+            .foregroundStyle(Theme.muted)
         }
-        .font(.caption)
-        .foregroundStyle(Theme.muted)
+        .padding(.top, 12)
+        .padding(.bottom, 4)
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// Mox, the mascot, in holographic foil (transparent background) with a slow light sweep.
+struct MoxMark: View {
+    @State private var sweep = false
+
+    var body: some View {
+        let mox = Image("MoxFoil").resizable().scaledToFit()
+        mox
+            .overlay {
+                GeometryReader { g in
+                    LinearGradient(colors: [.clear, .white.opacity(0.6), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: g.size.width * 0.45, height: g.size.height * 1.6)
+                        .rotationEffect(.degrees(18))
+                        .offset(x: sweep ? g.size.width * 1.1 : -g.size.width * 0.6, y: -g.size.height * 0.3)
+                }
+                .mask(mox)
+                .blendMode(.plusLighter)
+                .allowsHitTesting(false)
+            }
+            .shadow(color: Color(hex: 0xA57CFF).opacity(0.35), radius: 16)
+            .onAppear {
+                guard !UIAccessibility.isReduceMotionEnabled else { return }
+                withAnimation(.easeInOut(duration: 2.8).delay(0.6).repeatForever(autoreverses: false)) { sweep = true }
+            }
+            .accessibilityLabel("Mox, the Cardfall mascot")
     }
 }
 

@@ -69,6 +69,16 @@ enum Demo {
         try await pause(2.5)
         await snap("scanner")
 
+        // Torch brightness panel (long-press on the torch button).
+        app.setTorchLevel(0.6)
+        app.camera.showTorchForDemo(level: 0.6)
+        app.torchPanel = true
+        try await pause(1)
+        await snap("torch")
+        app.torchPanel = false
+        app.camera.showTorchForDemo()
+        try await pause(0.8)
+
         // Review: a foil mythic, matched by set + number.
         let thumb = cardImage.jpegData(compressionQuality: 0.7) ?? Data()
         app.demoReview(entry: entry(hero.0, finish: hero.1, foilUnsure: false), rec: recognition(hero.0, finish: hero.1, foilUnsure: false), thumb: thumb)
@@ -118,6 +128,13 @@ enum Demo {
         app.sheet = .settings
         try await pause(1.5)
         await snap("settings")
+        app.settings.advanced = true
+        try await pause(0.5)
+        app.demoRoute = .settingsFooter
+        try await pause(2)
+        await snap("settings-advanced")
+        app.demoRoute = nil
+        app.settings.advanced = false
         app.sheet = nil
         try await pause(1)
 

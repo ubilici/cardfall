@@ -61,13 +61,15 @@ public struct Settings: Codable, Equatable, Sendable {
     /// Locks focus and exposure once calibrated (the stand never moves; avoids hunting on every drop).
     public var lockFocus: Bool = true
     public var haptics: Bool = true
+    /// Torch brightness (0.05–1) when it is turned on.
+    public var torchLevel: Double = 1
     public var inventorySort: SortKey = .addedDesc
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
         case scanMode, resolution, sensitivity, stableMs, reviewMs, showDebug, advanced, defaultStatus, defaultCondition, detectFoil, sound, volume
-        case lens, lockFocus, haptics, inventorySort
+        case lens, lockFocus, haptics, torchLevel, inventorySort
     }
 
     /// Every key is optional: missing or unknown values keep the default.
@@ -90,6 +92,7 @@ public struct Settings: Codable, Equatable, Sendable {
         lens = v(.lens, d.lens)
         lockFocus = v(.lockFocus, d.lockFocus)
         haptics = v(.haptics, d.haptics)
+        torchLevel = min(1, max(0.05, v(.torchLevel, d.torchLevel)))
         inventorySort = v(.inventorySort, d.inventorySort)
     }
 }
